@@ -135,6 +135,7 @@ nonisolated enum AuthError: Error, LocalizedError {
     case tokenRefreshFailed(String)
     case noSession
     case loginFailed(String)
+    case securityBlocked
 
     var errorDescription: String? {
         switch self {
@@ -143,6 +144,11 @@ nonisolated enum AuthError: Error, LocalizedError {
         case .tokenRefreshFailed(let msg): return "Token refresh failed: \(msg)"
         case .noSession: return "No authenticated session."
         case .loginFailed(let msg): return "Login failed: \(msg)"
+        case .securityBlocked:
+            return "Boosteroid temporarily blocked sign-in attempts from this device or network. "
+                + "Do not keep retrying. Confirm that the official Boosteroid app or website still works, "
+                + "turn off any VPN or proxy, and try this Apple TV again later. If official sign-in is also "
+                + "blocked, contact Boosteroid Support and include the time this happened."
         }
     }
 }

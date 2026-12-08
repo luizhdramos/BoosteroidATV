@@ -347,19 +347,46 @@ nonisolated struct ActiveSessionInfo {
 // this same per-application shape; TODO(protocol) confirm once used.
 nonisolated struct BoosteroidNamedValue: Decodable {
     let name: String?
+    let url: String?
+
+    init(name: String?, url: String? = nil) {
+        self.name = name
+        self.url = url
+    }
 
     init(from decoder: Decoder) throws {
         if let value = try? decoder.singleValueContainer().decode(String.self) {
             name = value
+            url = nil
             return
         }
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        name = try container.decodeIfPresent(String.self, forKey: .name)
-            ?? container.decodeIfPresent(String.self, forKey: .title)
-            ?? container.decodeIfPresent(String.self, forKey: .label)
+        let stringName = try container.decodeIfPresent(String.self, forKey: .name)
+        let stringTitle = try container.decodeIfPresent(String.self, forKey: .title)
+        let stringLabel = try container.decodeIfPresent(String.self, forKey: .label)
+        let stringValue = try container.decodeIfPresent(String.self, forKey: .value)
+        let stringAge = try container.decodeIfPresent(String.self, forKey: .age)
+        let stringRating = try container.decodeIfPresent(String.self, forKey: .rating)
+        if let value = stringName ?? stringTitle ?? stringLabel ?? stringValue ?? stringAge ?? stringRating {
+            name = value
+        } else {
+            let integerAge = try container.decodeIfPresent(Int.self, forKey: .age)
+            let integerValue = try container.decodeIfPresent(Int.self, forKey: .value)
+            if let value = integerAge ?? integerValue {
+            name = String(value)
+            } else {
+                name = nil
+            }
+        }
+        url = try container.decodeIfPresent(String.self, forKey: .url)
+            ?? container.decodeIfPresent(String.self, forKey: .link)
+            ?? container.decodeIfPresent(String.self, forKey: .storeUrl)
     }
 
-    private enum CodingKeys: String, CodingKey { case name, title, label }
+    private enum CodingKeys: String, CodingKey {
+        case name, title, label, value, age, rating, url, link
+        case storeUrl = "store_url"
+    }
 }
 
 nonisolated struct BoosteroidApplicationDTO: Decodable {
@@ -373,8 +400,17 @@ nonisolated struct BoosteroidApplicationDTO: Decodable {
     let tags: [BoosteroidNamedValue]
     let developer: BoosteroidNamedValue?
     let publisher: BoosteroidNamedValue?
+    let platform: BoosteroidNamedValue?
+    let stores: [BoosteroidNamedValue]
+    let accountRequirement: String?
     let summary: String?
     let rating: String?
+    let releaseDate: String?
+    let controllerSupported: Bool?
+    let keyboardMouseSupported: Bool?
+    let cloudSavesSupported: Bool?
+    let isOptimized: Bool?
+    let collection: String?
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -395,25 +431,143 @@ nonisolated struct BoosteroidApplicationDTO: Decodable {
         bannerImage = (try? c.decodeIfPresent(String.self, forKey: .bannerImage))
             ?? (try? c.decodeIfPresent(String.self, forKey: .bannerImageSnake))
         installed = (try? c.decode(Bool.self, forKey: .installed)) ?? true
-        genres = (try? c.decode([BoosteroidNamedValue].self, forKey: .genres))
-            ?? (try? c.decode([BoosteroidNamedValue].self, forKey: .genre)) ?? []
-        tags = (try? c.decode([BoosteroidNamedValue].self, forKey: .tags)) ?? []
+        genres = Self.genreValues(c, [.genres, .genre])
+        tags = Self.namedValues(c, [.tags])
         developer = try? c.decodeIfPresent(BoosteroidNamedValue.self, forKey: .developer)
         publisher = try? c.decodeIfPresent(BoosteroidNamedValue.self, forKey: .publisher)
+        platform = Self.platformValue(c)
+        stores = Self.storeValues(c, [.stores, .store])
+        accountRequirement = Self.firstString(c, [
+            .accountRequirement, .accountRequirementSnake, .accountRequired,
+            .accountRequiredSnake, .requiredAccount, .requiredAccountSnake
+        ])
         summary = Self.firstString(c, [.summary, .description, .shortDescription, .about])
         rating = Self.firstString(c, [.rating, .ageRating, .pegi, .esrb])
+        releaseDate = Self.firstString(c, [.releaseDate, .releaseDateSnake, .releasedAt, .releasedAtSnake])
+        controllerSupported = Self.firstBool(c, [.controller, .controllerSupported, .controllerSupportedSnake])
+        keyboardMouseSupported = Self.firstBool(c, [.keyboardMouse, .keyboardMouseSnake, .mouseKeyboard, .mouseKeyboardSnake])
+        cloudSavesSupported = Self.firstBool(c, [.cloudSaves, .cloudSavesSnake, .cloudSave, .cloudSaveSnake])
+        isOptimized = Self.firstBool(c, [.isOptimized, .isOptimizedSnake])
+        collection = Self.firstString(c, [.collection])
     }
 
     private static func firstString(_ c: KeyedDecodingContainer<CodingKeys>, _ keys: [CodingKeys]) -> String? {
         for key in keys {
             if let value = try? c.decodeIfPresent(String.self, forKey: key), !value.isEmpty { return value }
             if let value = try? c.decodeIfPresent(Int.self, forKey: key) { return String(value) }
+            if let value = try? c.decodeIfPresent(BoosteroidNamedValue.self, forKey: key),
+               let name = value.name, !name.isEmpty { return name }
         }
         return nil
     }
 
+    private static func firstBool(_ c: KeyedDecodingContainer<CodingKeys>, _ keys: [CodingKeys]) -> Bool? {
+        for key in keys {
+            if let value = try? c.decodeIfPresent(Bool.self, forKey: key) { return value }
+            if let value = try? c.decodeIfPresent(Int.self, forKey: key) { return value != 0 }
+            if let value = try? c.decodeIfPresent(String.self, forKey: key) {
+                switch value.lowercased() {
+                case "true", "yes", "1", "supported": return true
+                case "false", "no", "0", "unsupported": return false
+                default: break
+                }
+            }
+        }
+        return nil
+    }
+
+    private static func namedValues(_ c: KeyedDecodingContainer<CodingKeys>, _ keys: [CodingKeys]) -> [BoosteroidNamedValue] {
+        for key in keys {
+            if let values = try? c.decodeIfPresent([BoosteroidNamedValue].self, forKey: key), !values.isEmpty {
+                return values
+            }
+            if let value = try? c.decodeIfPresent(BoosteroidNamedValue.self, forKey: key) {
+                return [value]
+            }
+        }
+        return []
+    }
+
+    private static func genreValues(_ c: KeyedDecodingContainer<CodingKeys>, _ keys: [CodingKeys]) -> [BoosteroidNamedValue] {
+        let named = namedValues(c, keys)
+        if !named.isEmpty { return named }
+        for key in keys {
+            if let ids = try? c.decodeIfPresent([Int].self, forKey: key) {
+                return ids.compactMap { genreName(for: $0) }.map { BoosteroidNamedValue(name: $0) }
+            }
+        }
+        return []
+    }
+
+    private static func storeValues(_ c: KeyedDecodingContainer<CodingKeys>, _ keys: [CodingKeys]) -> [BoosteroidNamedValue] {
+        // Boosteroid's live detail response uses a launcher-to-URL dictionary,
+        // e.g. {"steam":"https://store.steampowered.com/..."}. Decode that
+        // before the generic named-object path; otherwise the dictionary can
+        // decode as a nameless object and incorrectly suppress this fallback.
+        for key in keys {
+            if let stores = try? c.decodeIfPresent([String: String].self, forKey: key) {
+                return stores.keys.sorted().map {
+                    BoosteroidNamedValue(name: displayStoreName($0), url: stores[$0])
+                }
+            }
+        }
+        return namedValues(c, keys).filter { value in
+            guard let name = value.name else { return false }
+            return !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+    }
+
+    private static func platformValue(_ c: KeyedDecodingContainer<CodingKeys>) -> BoosteroidNamedValue? {
+        if let named = try? c.decodeIfPresent(BoosteroidNamedValue.self, forKey: .platform) {
+            return named
+        }
+        if let values = try? c.decodeIfPresent([BoosteroidNamedValue].self, forKey: .platform),
+           let first = values.first {
+            return first
+        }
+        if let ids = try? c.decodeIfPresent([Int].self, forKey: .platform),
+           ids.contains(6) {
+            // Boosteroid platform ID 6 is its PC storefront platform. The
+            // exact launcher is taken from `stores` (Steam, Epic, etc.).
+            return nil
+        }
+        return nil
+    }
+
+    private static func genreName(for id: Int) -> String? {
+        // Confirmed against Boosteroid's current catalog and official client:
+        // Lies of P [8] = Action, Sekiro [8,9] adds Adventure, and
+        // Elden Ring [8,12] adds Role-Playing.
+        let names = [
+            8: "Action",
+            9: "Adventure",
+            12: "Role-Playing",
+            13: "Sports",
+            15: "Strategy",
+            17: "Simulation",
+            18: "MMO",
+            19: "Horror",
+        ]
+        return names[id]
+    }
+
+    private static func displayStoreName(_ key: String) -> String {
+        switch key.lowercased() {
+        case "steam": return "Steam"
+        case "epic", "egs", "epic-games-store": return "Epic Games Store"
+        case "battle-net", "battlenet": return "Battle.net"
+        case "rockstar": return "Rockstar Games"
+        case "ubisoft", "uplay": return "Ubisoft Connect"
+        case "wargaming", "wargaming-net": return "Wargaming.net"
+        case "xbox", "microsoft", "microsoft-store": return "Xbox"
+        case "ea", "origin": return "EA"
+        default: return key.replacingOccurrences(of: "-", with: " ").capitalized
+        }
+    }
+
     private enum CodingKeys: String, CodingKey {
-        case id, name, icon, installed, genres, genre, tags, developer, publisher
+        case id, name, icon, installed, genres, genre, tags, developer, publisher, platform, stores, store, collection
+        case accountRequirement, accountRequired, requiredAccount
         case summary, description, about, rating, pegi, esrb
         case bannerImage
         case bannerImageSnake = "banner_image"
@@ -426,6 +580,20 @@ nonisolated struct BoosteroidApplicationDTO: Decodable {
         case cardImageSnake = "card_image"
         case shortDescription = "short_description"
         case ageRating = "age_rating"
+        case releaseDate, releasedAt, controller, controllerSupported, keyboardMouse
+        case mouseKeyboard, cloudSaves, cloudSave
+        case isOptimized
+        case releaseDateSnake = "release_date"
+        case releasedAtSnake = "released_at"
+        case controllerSupportedSnake = "controller_supported"
+        case keyboardMouseSnake = "keyboard_mouse"
+        case mouseKeyboardSnake = "mouse_keyboard"
+        case cloudSavesSnake = "cloud_saves"
+        case cloudSaveSnake = "cloud_save"
+        case isOptimizedSnake = "is_optimized"
+        case accountRequirementSnake = "account_requirement"
+        case accountRequiredSnake = "account_required"
+        case requiredAccountSnake = "required_account"
     }
 }
 
@@ -433,7 +601,46 @@ nonisolated struct BoosteroidPaginatedApplications: Decodable {
     let data: [BoosteroidApplicationDTO]
 }
 
-nonisolated struct GameInfo: Identifiable, Equatable {
+/// The single-application endpoint has existed in both bare-object and
+/// Laravel-resource forms. Accept either shape so a harmless API envelope
+/// change does not discard all of the overview-only metadata.
+nonisolated struct BoosteroidApplicationResponse: Decodable {
+    let application: BoosteroidApplicationDTO
+
+    init(from decoder: Decoder) throws {
+        if let direct = try? BoosteroidApplicationDTO(from: decoder) {
+            application = direct
+            return
+        }
+
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        if let value = try? container.decode(BoosteroidApplicationDTO.self, forKey: .data) {
+            application = value
+            return
+        }
+        if let value = try? container.decode(BoosteroidApplicationDTO.self, forKey: .application) {
+            application = value
+            return
+        }
+        if let data = try? container.decode(NestedData.self, forKey: .data) {
+            application = data.application
+            return
+        }
+
+        throw DecodingError.dataCorrupted(
+            .init(codingPath: decoder.codingPath,
+                  debugDescription: "Application response did not contain a game object")
+        )
+    }
+
+    private struct NestedData: Decodable {
+        let application: BoosteroidApplicationDTO
+    }
+
+    private enum CodingKeys: String, CodingKey { case data, application }
+}
+
+nonisolated struct GameInfo: Identifiable, Equatable, Codable {
     let id: String
     let title: String
     let boxArtUrl: String?
@@ -443,12 +650,22 @@ nonisolated struct GameInfo: Identifiable, Equatable {
     let tags: [String]
     let developer: String?
     let publisher: String?
+    let platform: String?
     let summary: String?
     let rating: String?
+    let releaseDate: String?
+    let controllerSupported: Bool?
+    let keyboardMouseSupported: Bool?
+    let cloudSavesSupported: Bool?
+    let isOptimized: Bool?
+    let collection: String?
 
     init(id: String, title: String, boxArtUrl: String?, heroBannerUrl: String? = nil, isInLibrary: Bool,
          genres: [String] = [], tags: [String] = [], developer: String? = nil,
-         publisher: String? = nil, summary: String? = nil, rating: String? = nil) {
+         publisher: String? = nil, platform: String? = nil,
+         summary: String? = nil, rating: String? = nil, releaseDate: String? = nil,
+         controllerSupported: Bool? = nil, keyboardMouseSupported: Bool? = nil,
+         cloudSavesSupported: Bool? = nil, isOptimized: Bool? = nil, collection: String? = nil) {
         self.id = id
         self.title = title
         self.boxArtUrl = boxArtUrl
@@ -458,27 +675,62 @@ nonisolated struct GameInfo: Identifiable, Equatable {
         self.tags = tags
         self.developer = developer
         self.publisher = publisher
+        self.platform = platform
         self.summary = summary
         self.rating = rating
+        self.releaseDate = releaseDate
+        self.controllerSupported = controllerSupported
+        self.keyboardMouseSupported = keyboardMouseSupported
+        self.cloudSavesSupported = cloudSavesSupported
+        self.isOptimized = isOptimized
+        self.collection = collection
     }
 
     init(_ dto: BoosteroidApplicationDTO) {
         self.id = String(dto.id)
-        self.title = dto.name
+        let steamAppID = dto.stores.compactMap(\.url).compactMap(Self.steamAppID(from:)).first
+        let steamPortrait = steamAppID.map {
+            "https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/\($0)/library_600x900.jpg"
+        }
+        let steamHero = steamAppID.map {
+            "https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/\($0)/library_hero.jpg"
+        }
+        let decodedPlatform = Self.platformSuffix(in: dto.name)
+            ?? dto.platform?.name
+            ?? Self.preferredLaunchPlatform(dto.stores.compactMap(\.name))
+            ?? Self.platformFromAccountRequirement(dto.accountRequirement)
+        self.title = Self.titleWithoutPlatformSuffix(dto.name, platform: decodedPlatform)
         // `icon` (square) for grid tiles — `bannerImage` is a wide 16:9
         // banner, wrong shape for the portrait/square tiles HomeView draws.
-        self.boxArtUrl = dto.coverImage ?? dto.icon ?? dto.bannerImage
-        // Never promote the square catalog icon to hero artwork. A missing
-        // banner should render the app's backdrop instead of a visibly
-        // enlarged low-resolution tile.
-        self.heroBannerUrl = dto.bannerImage
+        // When Boosteroid exposes a Steam application link, Valve's public
+        // library assets are consistently sized and title-specific. Prefer
+        // them over Boosteroid records that can contain blank, generic, or
+        // low-resolution images (the same fix used for Nightreign/Dead Space,
+        // now applied to every Steam-backed Library game).
+        self.boxArtUrl = steamPortrait ?? dto.coverImage ?? dto.icon ?? dto.bannerImage
+        // Some records use Boosteroid's generic controller-pattern image as
+        // their "banner", while others return an empty banner string. Neither
+        // is useful as game artwork. In those cases prefer the game's own
+        // cover/icon so the overview and Top Shelf stay title-correct.
+        let banner = dto.bannerImage?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let isGenericBoosteroidBanner = banner?.contains("de59d43e06a0df31e1b1c085349a26c9") == true
+        self.heroBannerUrl = steamHero ?? ((banner?.isEmpty == false && !isGenericBoosteroidBanner)
+            ? banner
+            : (dto.coverImage ?? dto.icon))
         self.isInLibrary = dto.installed
         self.genres = dto.genres.compactMap(\.name)
         self.tags = dto.tags.compactMap(\.name)
         self.developer = dto.developer?.name
         self.publisher = dto.publisher?.name
+        self.platform = decodedPlatform
         self.summary = dto.summary
-        self.rating = dto.rating
+        self.rating = Self.displayAgeRating(dto.rating)
+        self.releaseDate = dto.releaseDate
+        self.controllerSupported = dto.controllerSupported
+        self.keyboardMouseSupported = dto.keyboardMouseSupported
+        self.cloudSavesSupported = dto.cloudSavesSupported
+        self.isOptimized = dto.isOptimized
+        self.collection = dto.collection
     }
 
     /// Adds detail-endpoint metadata without replacing the installed-list's
@@ -489,17 +741,122 @@ nonisolated struct GameInfo: Identifiable, Equatable {
         GameInfo(
             id: id,
             title: title,
-            boxArtUrl: boxArtUrl ?? detail.boxArtUrl,
-            heroBannerUrl: heroBannerUrl ?? detail.heroBannerUrl,
+            boxArtUrl: Self.preferredArtwork(primary: boxArtUrl, fallback: detail.boxArtUrl),
+            heroBannerUrl: Self.preferredArtwork(primary: heroBannerUrl, fallback: detail.heroBannerUrl),
             isInLibrary: isInLibrary,
-            genres: detail.genres.isEmpty ? genres : detail.genres,
+            genres: Self.preferredGenres(primary: genres, fallback: detail.genres),
             tags: detail.tags.isEmpty ? tags : detail.tags,
             developer: detail.developer ?? developer,
             publisher: detail.publisher ?? publisher,
+            platform: detail.platform ?? platform,
             summary: detail.summary ?? summary,
-            rating: detail.rating ?? rating
+            rating: detail.rating ?? rating,
+            releaseDate: detail.releaseDate ?? releaseDate,
+            controllerSupported: detail.controllerSupported ?? controllerSupported,
+            keyboardMouseSupported: detail.keyboardMouseSupported ?? keyboardMouseSupported,
+            cloudSavesSupported: detail.cloudSavesSupported ?? cloudSavesSupported,
+            isOptimized: detail.isOptimized ?? isOptimized,
+            collection: detail.collection ?? collection
         )
     }
+
+    func withCollection(_ value: String) -> GameInfo {
+        GameInfo(
+            id: id, title: title, boxArtUrl: boxArtUrl, heroBannerUrl: heroBannerUrl,
+            isInLibrary: isInLibrary, genres: genres, tags: tags,
+            developer: developer, publisher: publisher, platform: platform,
+            summary: summary, rating: rating, releaseDate: releaseDate,
+            controllerSupported: controllerSupported,
+            keyboardMouseSupported: keyboardMouseSupported,
+            cloudSavesSupported: cloudSavesSupported, isOptimized: isOptimized,
+            collection: value
+        )
+    }
+
+    func withLibraryMembership(_ value: Bool) -> GameInfo {
+        var copy = self
+        copy.isInLibrary = value
+        return copy
+    }
+
+    /// Boosteroid sometimes returns catalog names such as "Game (Steam)".
+    /// Remove the suffix only when it matches a decoded/recognized storefront,
+    /// preserving legitimate title parentheses such as edition names or years.
+    private static func titleWithoutPlatformSuffix(_ title: String, platform: String?) -> String {
+        guard let platform, !platform.isEmpty else { return title }
+        let suffix = " (\(platform))"
+        guard title.lowercased().hasSuffix(suffix.lowercased()) else { return title }
+        return String(title.dropLast(suffix.count)).trimmingCharacters(in: .whitespaces)
+    }
+
+    private static func steamAppID(from value: String) -> String? {
+        guard let components = URLComponents(string: value) else { return nil }
+        let parts = components.path.split(separator: "/")
+        guard let appIndex = parts.firstIndex(where: { $0.caseInsensitiveCompare("app") == .orderedSame }),
+              parts.indices.contains(parts.index(after: appIndex)) else { return nil }
+        let candidate = String(parts[parts.index(after: appIndex)])
+        return candidate.allSatisfy(\.isNumber) ? candidate : nil
+    }
+
+    private static func displayAgeRating(_ rating: String?) -> String? {
+        guard let rating = rating?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !rating.isEmpty else { return nil }
+        if rating.allSatisfy(\.isNumber) { return "PEGI \(rating)" }
+        return rating
+    }
+
+    /// Detail responses often contain the Steam store link even when the
+    /// compact installed-list response does not. In that case, upgrade an
+    /// existing Boosteroid image to the HD Steam asset instead of preserving
+    /// the first non-nil (but potentially broken) URL.
+    private static func preferredArtwork(primary: String?, fallback: String?) -> String? {
+        if let fallback, fallback.contains("steamstatic.com/store_item_assets/") {
+            return fallback
+        }
+        return primary ?? fallback
+    }
+
+    /// The installed-library response contains clean catalog genres, while
+    /// some detail responses mix operational notices into the same field.
+    /// Preserve a valid library genre instead of letting a notice replace it.
+    private static func preferredGenres(primary: [String], fallback: [String]) -> [String] {
+        let validPrimary = primary.filter(Self.isGenreLabel)
+        if !validPrimary.isEmpty { return validPrimary }
+        return fallback.filter(Self.isGenreLabel)
+    }
+
+    private static func isGenreLabel(_ value: String) -> Bool {
+        let known = [
+            "action", "adventure", "role-playing", "role playing", "rpg",
+            "strategy", "simulation", "simulator", "sports", "racing",
+            "shooter", "fighting", "platformer", "puzzle", "horror",
+            "survival", "indie", "casual", "mmo", "mmorpg"
+        ]
+        return known.contains(value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+    }
+
+    private static func platformFromAccountRequirement(_ requirement: String?) -> String? {
+        guard let value = requirement?.lowercased() else { return nil }
+        let platforms = Self.supportedPlatforms
+        return platforms.first { value.contains($0.lowercased()) }
+    }
+
+    private static func preferredLaunchPlatform(_ stores: [String]) -> String? {
+        // `stores` can contain both launchers and affiliate retailers such as
+        // Fanatical. Only launchers describe the platform needed to run a game.
+        return Self.supportedPlatforms.first { launcher in
+            stores.contains { $0.caseInsensitiveCompare(launcher) == .orderedSame }
+        }
+    }
+
+    private static func platformSuffix(in title: String) -> String? {
+        return Self.supportedPlatforms.first { title.lowercased().hasSuffix(" (\($0.lowercased()))") }
+    }
+
+    static let supportedPlatforms = [
+        "Battle.net", "EA", "Epic Games Store", "Rockstar Games", "Steam",
+        "Ubisoft Connect", "Wargaming.net", "Xbox",
+    ]
 }
 
 // MARK: - Session Create Request

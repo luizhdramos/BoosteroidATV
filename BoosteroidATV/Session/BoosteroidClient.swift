@@ -86,13 +86,23 @@ actor BoosteroidClient {
     //   GET /api/v1/boostore/applications/{id}     — single game detail
 
     func fetchLibrary(cookies: [String: String]) async throws -> [GameInfo] {
-        let url = URL(string: "\(apiBase)/v1/boostore/applications/installed?page=1&paginate=50")!
-        let (data, response) = try await session.data(for: authenticatedRequest(url, cookies: cookies))
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-            throw BoosteroidClientError.requestFailed("fetchLibrary", String(data: data, encoding: .utf8) ?? "")
+        let pageSize = 50
+        var records: [BoosteroidApplicationDTO] = []
+        for pageNumber in 1...100 {
+            var components = URLComponents(string: "\(apiBase)/v1/boostore/applications/installed")!
+            components.queryItems = [
+                URLQueryItem(name: "page", value: String(pageNumber)),
+                URLQueryItem(name: "paginate", value: String(pageSize)),
+            ]
+            let (data, response) = try await session.data(for: authenticatedRequest(components.url!, cookies: cookies))
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+                throw BoosteroidClientError.requestFailed("fetchLibrary", String(data: data, encoding: .utf8) ?? "")
+            }
+            let page = try JSONDecoder().decode(BoosteroidPaginatedApplications.self, from: data)
+            records.append(contentsOf: page.data)
+            if page.data.isEmpty || page.data.count < pageSize { break }
         }
-        let page = try JSONDecoder().decode(BoosteroidPaginatedApplications.self, from: data)
-        let basicGames = page.data.map(GameInfo.init)
+        let basicGames = records.map(GameInfo.init)
 
         // The installed list is optimized for browsing and can omit longer
         // description/rating fields. Enrich each entry from Boosteroid's
@@ -113,6 +123,65 @@ actor BoosteroidClient {
         }
     }
 
+    func fetchCatalog(cookies: [String: String]) async throws -> [GameInfo] {
+        // Boosteroid's unfiltered endpoint is the native catalog. Its desktop
+        // client's Install tab is a separate server-side collection and is not
+        // included in that response, so fetch both feeds and merge by app id.
+        let nativeResult = try? await fetchCatalogCollection("1", cookies: cookies)
+        // The collections endpoint confirms Install is collection id 5. The
+        // query accepts that id, not its localized display name.
+        let installResult = try? await fetchCatalogCollection("5", cookies: cookies)
+        let feeds = (nativeResult ?? []) + (installResult ?? [])
+        guard !feeds.isEmpty else {
+            throw BoosteroidClientError.requestFailed("fetchCatalog", "Boosteroid returned no catalog games")
+        }
+        // The same application may legitimately exist in both support modes.
+        // Keep one record per app *and collection*, rather than collapsing the
+        // Install copy into its Native copy by backend id alone.
+        var seen = Set<String>()
+        let all = feeds.filter { seen.insert("\($0.collection ?? ""):\($0.id)").inserted }
+        // Do not request thousands of detail records before presenting Store.
+        // The list payload contains everything needed for tiles and filters;
+        // the selected game's detail is loaded only when its overview opens.
+        return all
+    }
+
+    private func fetchCatalogCollection(_ collection: String?, cookies: [String: String]) async throws -> [GameInfo] {
+        var all: [GameInfo] = []
+        let pageSize = 50
+        for pageNumber in 1...100 {
+            var components = URLComponents(string: "\(apiBase)/v1/boostore/applications")!
+            var query = [
+                URLQueryItem(name: "page", value: String(pageNumber)),
+                URLQueryItem(name: "paginate", value: String(pageSize)),
+            ]
+            if let collection { query.append(URLQueryItem(name: "collection", value: collection)) }
+            components.queryItems = query
+            let (data, response) = try await session.data(for: authenticatedRequest(components.url!, cookies: cookies))
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+                throw BoosteroidClientError.requestFailed("fetchCatalog", String(data: data, encoding: .utf8) ?? "")
+            }
+            let page = try JSONDecoder().decode(BoosteroidPaginatedApplications.self, from: data)
+            let collectionName = collection == "5" ? "Install" : "Library"
+            all.append(contentsOf: page.data.map { GameInfo($0).withCollection(collectionName) })
+            if page.data.isEmpty || page.data.count < pageSize { break }
+        }
+        return all
+    }
+
+    func fetchApplicationDetail(id: String, cookies: [String: String]) async throws -> GameInfo {
+        try await fetchApplication(id: id, cookies: cookies)
+    }
+
+    func setInstalled(_ installed: Bool, gameID: String, cookies: [String: String]) async throws {
+        let url = URL(string: "\(apiBase)/v1/boostore/applications/installed/\(gameID)")!
+        let method = installed ? "POST" : "DELETE"
+        let (data, response) = try await session.data(for: authenticatedRequest(url, cookies: cookies, method: method))
+        guard let status = (response as? HTTPURLResponse)?.statusCode, (200..<300).contains(status) else {
+            throw BoosteroidClientError.requestFailed(installed ? "addToMyGames" : "removeFromMyGames", String(data: data, encoding: .utf8) ?? "")
+        }
+    }
+
     func fetchApplication(id: String, cookies: [String: String]) async throws -> GameInfo {
         // CONFIRMED URL. Presumably the same per-application shape as the
         // installed-list's entries (BoosteroidApplicationDTO) — TODO(protocol):
@@ -123,8 +192,8 @@ actor BoosteroidClient {
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {
             throw BoosteroidClientError.requestFailed("fetchApplication", String(data: data, encoding: .utf8) ?? "")
         }
-        let dto = try JSONDecoder().decode(BoosteroidApplicationDTO.self, from: data)
-        return GameInfo(dto)
+        let applicationResponse = try JSONDecoder().decode(BoosteroidApplicationResponse.self, from: data)
+        return GameInfo(applicationResponse.application)
     }
 
     // MARK: Current User

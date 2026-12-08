@@ -1,14 +1,18 @@
 // NOTE: Requires WebRTC SPM package (https://github.com/livekit/webrtc-xcframework)
 
 import AVFoundation
+import CoreImage
 import GameController
+import Metal
+import QuartzCore
 import UIKit
 import LiveKitWebRTC
 
 // MARK: - VideoSurfaceView
 //
-// Full-screen video renderer. Uses AVSampleBufferDisplayLayer as the backing
-// layer (reliable on tvOS — LKRTCMTLVideoView does not render on tvOS).
+// Full-screen video renderer. A CAMetalLayer presents only the newest decoded
+// frame on the next display refresh, avoiding a second presentation queue on
+// top of WebRTC's jitter buffer.
 //
 // This file is almost entirely protocol-agnostic: WebRTC frame rendering and
 // the HID → Windows-VK/scancode keyboard mapping are the same regardless of
@@ -17,10 +21,19 @@ import LiveKitWebRTC
 // Windows-based; if not, the VK/scancode table below is meaningless and
 // InputSender needs a different key encoding entirely).
 final class VideoSurfaceView: UIView {
-    override class var layerClass: AnyClass { AVSampleBufferDisplayLayer.self }
-    private var displayLayer: AVSampleBufferDisplayLayer { layer as! AVSampleBufferDisplayLayer }
+    override class var layerClass: AnyClass { CAMetalLayer.self }
+    private var metalLayer: CAMetalLayer { layer as! CAMetalLayer }
     private let renderer = WebRTCFrameRenderer()
     private var currentTrack: LKRTCVideoTrack?
+    private var displayLink: CADisplayLink?
+
+    struct RenderMetrics {
+        let frameWaitMs: Double
+        let replacedFrames: Int
+        let presentedFrames: Int
+    }
+
+    var renderMetrics: RenderMetrics { renderer.metricsSnapshot() }
 
     /// Set by StreamController once the input channel is ready.
     weak var inputHandler: InputEventHandler?
@@ -39,7 +52,6 @@ final class VideoSurfaceView: UIView {
     var pointerModeActive = false {
         didSet {
             guard pointerModeActive != oldValue else { return }
-            pointerPanRecognizer?.isEnabled = pointerModeActive
             pointerTapRecognizer?.isEnabled = pointerModeActive
             if pointerModeActive {
                 calibratePointer()
@@ -55,6 +67,8 @@ final class VideoSurfaceView: UIView {
     }
     private weak var pointerPanRecognizer: UIPanGestureRecognizer?
     private weak var pointerTapRecognizer: UITapGestureRecognizer?
+    /// A first swipe on the Siri Remote turns pointer mode on automatically.
+    var pointerActivationHandler: (() -> Void)?
 
     /// Pointer position in the streamed surface's pixels, tracked so pointer
     /// mode can send ABSOLUTE coordinates. Relative movement is confirmed but
@@ -93,23 +107,47 @@ final class VideoSurfaceView: UIView {
 
     private func setup() {
         backgroundColor = .black
-        // .resizeAspect, not .resizeAspectFill: Fill crops whatever doesn't fit
-        // the screen's aspect, silently cutting the edges off the game — where
-        // health bars, minimaps and ammo counters live. Reported as the picture
-        // sitting slightly outside the frame. When the decoded frame really is
-        // 16:9 on a 16:9 screen the two are identical, so this costs nothing in
-        // the normal case and only shows letterboxing when the alternative
-        // would have been losing part of the image.
-        displayLayer.videoGravity = .resizeAspect
-        var tb: CMTimebase?
-        CMTimebaseCreateWithSourceClock(allocator: nil, sourceClock: CMClockGetHostTimeClock(), timebaseOut: &tb)
-        if let tb {
-            CMTimebaseSetTime(tb, time: CMClockGetTime(CMClockGetHostTimeClock()))
-            CMTimebaseSetRate(tb, rate: 1.0)
-            displayLayer.controlTimebase = tb
+        guard let device = MTLCreateSystemDefaultDevice() else {
+            assertionFailure("Metal is required for cloud-stream rendering")
+            return
         }
-        renderer.displayLayer = displayLayer
+        metalLayer.device = device
+        metalLayer.pixelFormat = .bgra8Unorm
+        metalLayer.framebufferOnly = false
+        metalLayer.contentsScale = UIScreen.main.scale
+        metalLayer.isOpaque = true
+        #if BOOSTEROID_LOW_LATENCY
+        // Keep only the front/back drawable pair so Core Animation cannot
+        // accumulate an additional queued frame behind the one-slot mailbox.
+        metalLayer.maximumDrawableCount = 2
+        metalLayer.presentsWithTransaction = false
+        #endif
+        renderer.configure(device: device, layer: metalLayer)
+
+        let link = CADisplayLink(target: self, selector: #selector(drawNewestVideoFrame))
+        let maximumFPS = Float(max(60, UIScreen.main.maximumFramesPerSecond))
+        link.preferredFrameRateRange = CAFrameRateRange(
+            minimum: 60,
+            maximum: maximumFPS,
+            preferred: maximumFPS
+        )
+        link.add(to: .main, forMode: .common)
+        displayLink = link
         setupPointerGesture()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let scale = window?.screen.scale ?? UIScreen.main.scale
+        metalLayer.drawableSize = CGSize(width: bounds.width * scale, height: bounds.height * scale)
+    }
+
+    @objc private func drawNewestVideoFrame() {
+        renderer.drawLatestFrame()
+    }
+
+    deinit {
+        displayLink?.invalidate()
     }
 
     /// A pan recognizer over the Siri Remote's touch surface, translated into
@@ -117,7 +155,9 @@ final class VideoSurfaceView: UIView {
     /// already speaks, so nothing new is needed on the protocol side.
     private func setupPointerGesture() {
         let pan = UIPanGestureRecognizer(target: self, action: #selector(handlePointerPan(_:)))
-        pan.isEnabled = false // only while pointer mode is on
+        // Always listen for a swipe. When pointer mode is off, the first
+        // gesture activates it; subsequent movement controls the cursor.
+        pan.isEnabled = true
         addGestureRecognizer(pan)
         pointerPanRecognizer = pan
 
@@ -166,7 +206,11 @@ final class VideoSurfaceView: UIView {
         switch gesture.state {
         case .began:
             lastPanTranslation = .zero
+            if !pointerModeActive {
+                pointerActivationHandler?()
+            }
         case .changed:
+            guard pointerModeActive else { return }
             let translation = gesture.translation(in: self)
             // Deltas, not absolute positions: the surface reports a running
             // translation, so subtract what was already sent.
@@ -374,7 +418,53 @@ final class VideoSurfaceView: UIView {
 // MARK: - WebRTC Video Renderer
 
 private final class WebRTCFrameRenderer: NSObject, LKRTCVideoRenderer {
-    weak var displayLayer: AVSampleBufferDisplayLayer?
+    private struct VideoUniforms {
+        var uvRect: SIMD4<Float>
+        var conversion: SIMD4<Float>
+        var offsets: SIMD4<Float>
+    }
+
+    private weak var metalLayer: CAMetalLayer?
+    private var commandQueue: MTLCommandQueue?
+    private var renderPipeline: MTLRenderPipelineState?
+    private var samplerState: MTLSamplerState?
+    private var textureCache: CVMetalTextureCache?
+    private var imageContext: CIContext?
+    private let frameLock = NSLock()
+    private var latestPixelBuffer: CVPixelBuffer?
+    private var latestFrameArrivalTime: CFTimeInterval = 0
+    private var latestFrameWaitMs: Double = 0
+    private var replacedFrames = 0
+    private var presentedFrames = 0
+    private let outputColorSpace = CGColorSpaceCreateDeviceRGB()
+
+    func configure(device: MTLDevice, layer: CAMetalLayer) {
+        metalLayer = layer
+        commandQueue = device.makeCommandQueue()
+        if let library = device.makeDefaultLibrary(),
+           let vertex = library.makeFunction(name: "cloudVideoVertex"),
+           let fragment = library.makeFunction(name: "cloudVideoFragment") {
+            let descriptor = MTLRenderPipelineDescriptor()
+            descriptor.vertexFunction = vertex
+            descriptor.fragmentFunction = fragment
+            descriptor.colorAttachments[0].pixelFormat = layer.pixelFormat
+            renderPipeline = try? device.makeRenderPipelineState(descriptor: descriptor)
+        }
+        let sampler = MTLSamplerDescriptor()
+        sampler.minFilter = .linear
+        sampler.magFilter = .linear
+        sampler.sAddressMode = .clampToEdge
+        sampler.tAddressMode = .clampToEdge
+        samplerState = device.makeSamplerState(descriptor: sampler)
+        CVMetalTextureCacheCreate(kCFAllocatorDefault, nil, device, nil, &textureCache)
+
+        // Retained only as a compatibility fallback for an unexpected packed
+        // pixel format. Hardware-decoded NV12 takes the direct shader path.
+        imageContext = CIContext(mtlDevice: device, options: [
+            .cacheIntermediates: false,
+            .name: "Boosteroid newest-frame renderer",
+        ])
+    }
 
     func setSize(_ size: CGSize) {}
 
@@ -392,28 +482,141 @@ private final class WebRTCFrameRenderer: NSObject, LKRTCVideoRenderer {
             return
         }
 
-        var fmtDesc: CMVideoFormatDescription?
-        CMVideoFormatDescriptionCreateForImageBuffer(allocator: nil, imageBuffer: cvBuf, formatDescriptionOut: &fmtDesc)
-        guard let fmtDesc else { return }
+        // A one-slot mailbox is deliberate: decoded frames may arrive faster
+        // than the television refreshes, and cloud gaming should discard an
+        // older unpresented frame instead of increasing input-to-picture lag.
+        frameLock.lock()
+        if latestPixelBuffer != nil { replacedFrames += 1 }
+        latestPixelBuffer = cvBuf
+        latestFrameArrivalTime = CACurrentMediaTime()
+        frameLock.unlock()
+    }
 
-        var timing = CMSampleTimingInfo(
-            duration: .invalid,
-            presentationTimeStamp: CMClockGetTime(CMClockGetHostTimeClock()),
-            decodeTimeStamp: .invalid
+    func drawLatestFrame() {
+        frameLock.lock()
+        let pixelBuffer = latestPixelBuffer
+        let arrivalTime = latestFrameArrivalTime
+        latestPixelBuffer = nil
+        frameLock.unlock()
+
+        guard let pixelBuffer,
+              let metalLayer,
+              let commandQueue,
+              let drawable = metalLayer.nextDrawable(),
+              let commandBuffer = commandQueue.makeCommandBuffer() else { return }
+
+        let targetSize = CGSize(width: drawable.texture.width, height: drawable.texture.height)
+        let sourceWidth = CVPixelBufferGetWidth(pixelBuffer)
+        let sourceHeight = CVPixelBufferGetHeight(pixelBuffer)
+        guard sourceWidth > 0, sourceHeight > 0,
+              targetSize.width > 0, targetSize.height > 0 else { return }
+
+        if !encodeNV12(
+            pixelBuffer: pixelBuffer,
+            targetTexture: drawable.texture,
+            commandBuffer: commandBuffer
+        ) {
+            guard let imageContext else { return }
+            let image = CIImage(cvPixelBuffer: pixelBuffer)
+            let scale = max(targetSize.width / image.extent.width, targetSize.height / image.extent.height)
+            var transform = CGAffineTransform(scaleX: scale, y: scale)
+            transform.tx = (targetSize.width - image.extent.width * scale) / 2
+            transform.ty = (targetSize.height - image.extent.height * scale) / 2
+            imageContext.render(
+                image.transformed(by: transform),
+                to: drawable.texture,
+                commandBuffer: commandBuffer,
+                bounds: CGRect(origin: .zero, size: targetSize),
+                colorSpace: outputColorSpace
+            )
+        }
+        commandBuffer.present(drawable)
+        commandBuffer.commit()
+
+        frameLock.lock()
+        latestFrameWaitMs = max(0, (CACurrentMediaTime() - arrivalTime) * 1_000)
+        presentedFrames += 1
+        frameLock.unlock()
+    }
+
+    private func encodeNV12(
+        pixelBuffer: CVPixelBuffer,
+        targetTexture: MTLTexture,
+        commandBuffer: MTLCommandBuffer
+    ) -> Bool {
+        guard CVPixelBufferGetPlaneCount(pixelBuffer) == 2,
+              let textureCache,
+              let renderPipeline,
+              let samplerState else { return false }
+
+        let width = CVPixelBufferGetWidthOfPlane(pixelBuffer, 0)
+        let height = CVPixelBufferGetHeightOfPlane(pixelBuffer, 0)
+        var lumaRef: CVMetalTexture?
+        var chromaRef: CVMetalTexture?
+        guard CVMetalTextureCacheCreateTextureFromImage(
+            kCFAllocatorDefault, textureCache, pixelBuffer, nil,
+            .r8Unorm, width, height, 0, &lumaRef
+        ) == kCVReturnSuccess,
+        CVMetalTextureCacheCreateTextureFromImage(
+            kCFAllocatorDefault, textureCache, pixelBuffer, nil,
+            .rg8Unorm, width / 2, height / 2, 1, &chromaRef
+        ) == kCVReturnSuccess,
+        let lumaRef, let chromaRef,
+        let lumaTexture = CVMetalTextureGetTexture(lumaRef),
+        let chromaTexture = CVMetalTextureGetTexture(chromaRef) else { return false }
+
+        let sourceAspect = Float(width) / Float(height)
+        let targetAspect = Float(targetTexture.width) / Float(targetTexture.height)
+        var uvRect = SIMD4<Float>(0, 0, 1, 1)
+        if sourceAspect > targetAspect {
+            let visibleWidth = targetAspect / sourceAspect
+            let inset = (1 - visibleWidth) / 2
+            uvRect.x = inset
+            uvRect.z = 1 - inset
+        } else if sourceAspect < targetAspect {
+            let visibleHeight = sourceAspect / targetAspect
+            let inset = (1 - visibleHeight) / 2
+            uvRect.y = inset
+            uvRect.w = 1 - inset
+        }
+
+        let fullRange = CVPixelBufferGetPixelFormatType(pixelBuffer)
+            == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange
+        var uniforms = VideoUniforms(
+            uvRect: uvRect,
+            conversion: fullRange
+                ? SIMD4<Float>(1.0, 1.5748, -0.1873, -0.4681)
+                : SIMD4<Float>(1.1644, 1.7927, -0.2132, -0.5329),
+            offsets: fullRange
+                ? SIMD4<Float>(1.8556, 0.0, 0.5, 0)
+                : SIMD4<Float>(2.1124, 16.0 / 255.0, 0.5, 0)
         )
-        var sampleBuffer: CMSampleBuffer?
-        CMSampleBufferCreateForImageBuffer(
-            allocator: nil,
-            imageBuffer: cvBuf,
-            dataReady: true,
-            makeDataReadyCallback: nil,
-            refcon: nil,
-            formatDescription: fmtDesc,
-            sampleTiming: &timing,
-            sampleBufferOut: &sampleBuffer
+
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = targetTexture
+        pass.colorAttachments[0].loadAction = .clear
+        pass.colorAttachments[0].storeAction = .store
+        pass.colorAttachments[0].clearColor = MTLClearColorMake(0, 0, 0, 1)
+        guard let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) else { return false }
+        encoder.setRenderPipelineState(renderPipeline)
+        encoder.setVertexBytes(&uniforms, length: MemoryLayout<VideoUniforms>.stride, index: 0)
+        encoder.setFragmentBytes(&uniforms, length: MemoryLayout<VideoUniforms>.stride, index: 0)
+        encoder.setFragmentTexture(lumaTexture, index: 0)
+        encoder.setFragmentTexture(chromaTexture, index: 1)
+        encoder.setFragmentSamplerState(samplerState, index: 0)
+        encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+        encoder.endEncoding()
+        return true
+    }
+
+    func metricsSnapshot() -> VideoSurfaceView.RenderMetrics {
+        frameLock.lock()
+        defer { frameLock.unlock() }
+        return VideoSurfaceView.RenderMetrics(
+            frameWaitMs: latestFrameWaitMs,
+            replacedFrames: replacedFrames,
+            presentedFrames: presentedFrames
         )
-        guard let sampleBuffer else { return }
-        displayLayer?.enqueue(sampleBuffer)
     }
 
     private func i420ToCVPixelBuffer(_ i420: LKRTCI420Buffer) -> CVPixelBuffer? {
@@ -478,6 +681,8 @@ struct VideoSurfaceViewRepresentable: UIViewControllerRepresentable {
     var pointerMode: Bool = false
     /// Where the remote cursor now is, in streamed-surface pixels.
     var onPointerPosition: (CGPoint) -> Void = { _ in }
+    /// Invoked by the first touch-surface swipe so pointer mode is automatic.
+    var onPointerActivated: () -> Void = {}
     /// Streamed surface size, so absolute pointer coordinates are in the remote
     /// desktop's own pixels.
     var surfaceSize: CGSize = CGSize(width: 1920, height: 1080)
@@ -489,6 +694,7 @@ struct VideoSurfaceViewRepresentable: UIViewControllerRepresentable {
         vc.videoSurface.menuPressHandler = onMenu
         vc.videoSurface.pointerModeActive = pointerMode
         vc.videoSurface.pointerPositionHandler = onPointerPosition
+        vc.videoSurface.pointerActivationHandler = onPointerActivated
         vc.videoSurface.pointerClickedHandler = onPointerClicked
         vc.videoSurface.streamSurfaceSize = surfaceSize
         Task { @MainActor in
@@ -502,6 +708,7 @@ struct VideoSurfaceViewRepresentable: UIViewControllerRepresentable {
         vc.videoSurface.menuPressHandler = onMenu
         vc.videoSurface.pointerModeActive = pointerMode
         vc.videoSurface.pointerPositionHandler = onPointerPosition
+        vc.videoSurface.pointerActivationHandler = onPointerActivated
         vc.videoSurface.pointerClickedHandler = onPointerClicked
         vc.videoSurface.streamSurfaceSize = surfaceSize
         vc.controllerUserInteractionEnabled = showOverlay
