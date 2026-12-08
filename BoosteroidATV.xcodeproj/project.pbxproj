@@ -8,10 +8,68 @@
 
 /* Begin PBXBuildFile section */
 		7B97193AC20CFB2AAA60272E /* LiveKitWebRTC in Frameworks */ = {isa = PBXBuildFile; productRef = 2DEE8A9623E06D797359FBED /* LiveKitWebRTC */; };
+		AA000000000000000000000F /* ContentProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000010 /* ContentProvider.swift */; };
+		AA0000000000000000000011 /* TVServices.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000012 /* TVServices.framework */; };
+		B47085E3302EA58D00E71D19 /* TVServices.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B47085E2302EA58D00E71D19 /* TVServices.framework */; };
+		B47085EA302EA58D00E71D19 /* BoosteroidDynamicTopShelf.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = B47085E0302EA58D00E71D19 /* BoosteroidDynamicTopShelf.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		E10000000000000000000003 /* LiveKitWebRTC in Frameworks */ = {isa = PBXBuildFile; productRef = 2DEE8A9623E06D797359FBED /* LiveKitWebRTC */; };
+		F2000000000000000000000D /* BoosteroidAppTopShelf.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = F20000000000000000000002 /* BoosteroidAppTopShelf.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		F2000000000000000000000F /* TVServices.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B47085E2302EA58D00E71D19 /* TVServices.framework */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		B47085E8302EA58D00E71D19 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 6CD0DB4290DBC590776F76CB /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B47085DF302EA58D00E71D19;
+			remoteInfo = BoosteroidDynamicTopShelf;
+		};
+		F2000000000000000000000B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 6CD0DB4290DBC590776F76CB /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F20000000000000000000001;
+			remoteInfo = BoosteroidAppTopShelf;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		AA0000000000000000000005 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				B47085EA302EA58D00E71D19 /* BoosteroidDynamicTopShelf.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F2000000000000000000000E /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				F2000000000000000000000D /* BoosteroidAppTopShelf.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		AA0000000000000000000002 /* BoosteroidTopShelf.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = BoosteroidTopShelf.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		AA0000000000000000000010 /* ContentProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentProvider.swift; sourceTree = "<group>"; };
+		AA0000000000000000000012 /* TVServices.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = TVServices.framework; path = System/Library/Frameworks/TVServices.framework; sourceTree = SDKROOT; };
 		AC30CFBBD31B39ECF3361CC1 /* BoosteroidATV.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BoosteroidATV.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B47085BD302EA28300E71D19 /* BoosteroidFavoritesShelf.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.extensionkit-extension"; includeInIndex = 0; path = BoosteroidFavoritesShelf.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		B47085CF302EA46D00E71D19 /* BoosteroidNativeTopShelf.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.extensionkit-extension"; includeInIndex = 0; path = BoosteroidNativeTopShelf.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		B47085E0302EA58D00E71D19 /* BoosteroidDynamicTopShelf.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = BoosteroidDynamicTopShelf.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		B47085E2302EA58D00E71D19 /* TVServices.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = TVServices.framework; path = System/Library/Frameworks/TVServices.framework; sourceTree = SDKROOT; };
+		E10000000000000000000001 /* Boosteroid.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Boosteroid.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F20000000000000000000002 /* BoosteroidAppTopShelf.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = BoosteroidAppTopShelf.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -22,25 +80,139 @@
 			);
 			target = 175E3055760E003498CEDE58 /* BoosteroidATV */;
 		};
+		B47085CA302EA28300E71D19 /* Exceptions for "BoosteroidFavoritesShelf" folder in "BoosteroidFavoritesShelf" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = B47085BC302EA28300E71D19 /* BoosteroidFavoritesShelf */;
+		};
+		B47085DB302EA46D00E71D19 /* Exceptions for "BoosteroidNativeTopShelf" folder in "BoosteroidNativeTopShelf" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = B47085CE302EA46D00E71D19 /* BoosteroidNativeTopShelf */;
+		};
+		B47085EE302EA58D00E71D19 /* Exceptions for "BoosteroidDynamicTopShelf" folder in "BoosteroidDynamicTopShelf" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = B47085DF302EA58D00E71D19 /* BoosteroidDynamicTopShelf */;
+		};
+		E10000000000000000000002 /* Exceptions for "BoosteroidATV" folder in "Boosteroid" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = E10000000000000000000007 /* Boosteroid */;
+		};
+		F20000000000000000000007 /* Exceptions for "BoosteroidAppTopShelf" folder in "BoosteroidAppTopShelf" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = F20000000000000000000001 /* BoosteroidAppTopShelf */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		64762174E1F10BECA3705325 /* BoosteroidATV */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
+				E10000000000000000000002 /* Exceptions for "BoosteroidATV" folder in "Boosteroid" target */,
 				824C419476BE9764267B2897 /* Exceptions for "BoosteroidATV" folder in "BoosteroidATV" target */,
 			);
 			path = BoosteroidATV;
 			sourceTree = "<group>";
 		};
+		B47085BE302EA28300E71D19 /* BoosteroidFavoritesShelf */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				B47085CA302EA28300E71D19 /* Exceptions for "BoosteroidFavoritesShelf" folder in "BoosteroidFavoritesShelf" target */,
+			);
+			path = BoosteroidFavoritesShelf;
+			sourceTree = "<group>";
+		};
+		B47085D0302EA46D00E71D19 /* BoosteroidNativeTopShelf */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				B47085DB302EA46D00E71D19 /* Exceptions for "BoosteroidNativeTopShelf" folder in "BoosteroidNativeTopShelf" target */,
+			);
+			path = BoosteroidNativeTopShelf;
+			sourceTree = "<group>";
+		};
+		B47085E4302EA58D00E71D19 /* BoosteroidDynamicTopShelf */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				B47085EE302EA58D00E71D19 /* Exceptions for "BoosteroidDynamicTopShelf" folder in "BoosteroidDynamicTopShelf" target */,
+			);
+			path = BoosteroidDynamicTopShelf;
+			sourceTree = "<group>";
+		};
+		F20000000000000000000006 /* BoosteroidAppTopShelf */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				F20000000000000000000007 /* Exceptions for "BoosteroidAppTopShelf" folder in "BoosteroidAppTopShelf" target */,
+			);
+			path = BoosteroidAppTopShelf;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		AA000000000000000000000A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0000000000000000000011 /* TVServices.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B47085BA302EA28300E71D19 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B47085CC302EA46D00E71D19 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B47085DD302EA58D00E71D19 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B47085E3302EA58D00E71D19 /* TVServices.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		CCA150DF5CEAC9F1E3055706 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				7B97193AC20CFB2AAA60272E /* LiveKitWebRTC in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E10000000000000000000004 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E10000000000000000000003 /* LiveKitWebRTC in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F20000000000000000000004 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F2000000000000000000000F /* TVServices.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -50,7 +222,13 @@
 		16EE2118A9EFA7EBFF61E3C4 /* Products */ = {
 			isa = PBXGroup;
 			children = (
+				E10000000000000000000001 /* Boosteroid.app */,
 				AC30CFBBD31B39ECF3361CC1 /* BoosteroidATV.app */,
+				AA0000000000000000000002 /* BoosteroidTopShelf.appex */,
+				B47085BD302EA28300E71D19 /* BoosteroidFavoritesShelf.appex */,
+				B47085CF302EA46D00E71D19 /* BoosteroidNativeTopShelf.appex */,
+				B47085E0302EA58D00E71D19 /* BoosteroidDynamicTopShelf.appex */,
+				F20000000000000000000002 /* BoosteroidAppTopShelf.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -59,8 +237,39 @@
 			isa = PBXGroup;
 			children = (
 				64762174E1F10BECA3705325 /* BoosteroidATV */,
+				AA0000000000000000000006 /* BoosteroidTopShelf */,
+				B47085BE302EA28300E71D19 /* BoosteroidFavoritesShelf */,
+				B47085D0302EA46D00E71D19 /* BoosteroidNativeTopShelf */,
+				B47085E4302EA58D00E71D19 /* BoosteroidDynamicTopShelf */,
+				F20000000000000000000006 /* BoosteroidAppTopShelf */,
+				B47085E1302EA58D00E71D19 /* Frameworks */,
 				16EE2118A9EFA7EBFF61E3C4 /* Products */,
+				B4708585302E9B3500E71D19 /* Recovered References */,
 			);
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000006 /* BoosteroidTopShelf */ = {
+			isa = PBXGroup;
+			children = (
+				AA0000000000000000000010 /* ContentProvider.swift */,
+			);
+			path = BoosteroidTopShelf;
+			sourceTree = "<group>";
+		};
+		B4708585302E9B3500E71D19 /* Recovered References */ = {
+			isa = PBXGroup;
+			children = (
+				AA0000000000000000000012 /* TVServices.framework */,
+			);
+			name = "Recovered References";
+			sourceTree = "<group>";
+		};
+		B47085E1302EA58D00E71D19 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				B47085E2302EA58D00E71D19 /* TVServices.framework */,
+			);
+			name = Frameworks;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -73,10 +282,12 @@
 				9B975E30416EDE7CC277F692 /* Sources */,
 				CCA150DF5CEAC9F1E3055706 /* Frameworks */,
 				E1978CA11EBB524CA4609B4E /* Resources */,
+				AA0000000000000000000005 /* Embed App Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				B47085E9302EA58D00E71D19 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				64762174E1F10BECA3705325 /* BoosteroidATV */,
@@ -89,18 +300,165 @@
 			productReference = AC30CFBBD31B39ECF3361CC1 /* BoosteroidATV.app */;
 			productType = "com.apple.product-type.application";
 		};
+		AA0000000000000000000004 /* BoosteroidTopShelf */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AA0000000000000000000008 /* Build configuration list for PBXNativeTarget "BoosteroidTopShelf" */;
+			buildPhases = (
+				AA0000000000000000000009 /* Sources */,
+				AA000000000000000000000A /* Frameworks */,
+				AA000000000000000000000B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = BoosteroidTopShelf;
+			packageProductDependencies = (
+			);
+			productName = BoosteroidTopShelf;
+			productReference = AA0000000000000000000002 /* BoosteroidTopShelf.appex */;
+			productType = "com.apple.product-type.tv-app-extension";
+		};
+		B47085BC302EA28300E71D19 /* BoosteroidFavoritesShelf */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B47085C9302EA28300E71D19 /* Build configuration list for PBXNativeTarget "BoosteroidFavoritesShelf" */;
+			buildPhases = (
+				B47085B9302EA28300E71D19 /* Sources */,
+				B47085BA302EA28300E71D19 /* Frameworks */,
+				B47085BB302EA28300E71D19 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				B47085BE302EA28300E71D19 /* BoosteroidFavoritesShelf */,
+			);
+			name = BoosteroidFavoritesShelf;
+			packageProductDependencies = (
+			);
+			productName = BoosteroidFavoritesShelf;
+			productReference = B47085BD302EA28300E71D19 /* BoosteroidFavoritesShelf.appex */;
+			productType = "com.apple.product-type.extensionkit-extension";
+		};
+		B47085CE302EA46D00E71D19 /* BoosteroidNativeTopShelf */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B47085D8302EA46D00E71D19 /* Build configuration list for PBXNativeTarget "BoosteroidNativeTopShelf" */;
+			buildPhases = (
+				B47085CB302EA46D00E71D19 /* Sources */,
+				B47085CC302EA46D00E71D19 /* Frameworks */,
+				B47085CD302EA46D00E71D19 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				B47085D0302EA46D00E71D19 /* BoosteroidNativeTopShelf */,
+			);
+			name = BoosteroidNativeTopShelf;
+			packageProductDependencies = (
+			);
+			productName = BoosteroidNativeTopShelf;
+			productReference = B47085CF302EA46D00E71D19 /* BoosteroidNativeTopShelf.appex */;
+			productType = "com.apple.product-type.extensionkit-extension";
+		};
+		B47085DF302EA58D00E71D19 /* BoosteroidDynamicTopShelf */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B47085EB302EA58D00E71D19 /* Build configuration list for PBXNativeTarget "BoosteroidDynamicTopShelf" */;
+			buildPhases = (
+				B47085DC302EA58D00E71D19 /* Sources */,
+				B47085DD302EA58D00E71D19 /* Frameworks */,
+				B47085DE302EA58D00E71D19 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				B47085E4302EA58D00E71D19 /* BoosteroidDynamicTopShelf */,
+			);
+			name = BoosteroidDynamicTopShelf;
+			packageProductDependencies = (
+			);
+			productName = BoosteroidDynamicTopShelf;
+			productReference = B47085E0302EA58D00E71D19 /* BoosteroidDynamicTopShelf.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		E10000000000000000000007 /* Boosteroid */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E1000000000000000000000A /* Build configuration list for PBXNativeTarget "Boosteroid" */;
+			buildPhases = (
+				E10000000000000000000005 /* Sources */,
+				E10000000000000000000004 /* Frameworks */,
+				E10000000000000000000006 /* Resources */,
+				F2000000000000000000000E /* Embed App Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F2000000000000000000000C /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				64762174E1F10BECA3705325 /* BoosteroidATV */,
+			);
+			name = Boosteroid;
+			packageProductDependencies = (
+				2DEE8A9623E06D797359FBED /* LiveKitWebRTC */,
+			);
+			productName = Boosteroid;
+			productReference = E10000000000000000000001 /* Boosteroid.app */;
+			productType = "com.apple.product-type.application";
+		};
+		F20000000000000000000001 /* BoosteroidAppTopShelf */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F20000000000000000000008 /* Build configuration list for PBXNativeTarget "BoosteroidAppTopShelf" */;
+			buildPhases = (
+				F20000000000000000000003 /* Sources */,
+				F20000000000000000000004 /* Frameworks */,
+				F20000000000000000000005 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				F20000000000000000000006 /* BoosteroidAppTopShelf */,
+			);
+			name = BoosteroidAppTopShelf;
+			packageProductDependencies = (
+			);
+			productName = BoosteroidAppTopShelf;
+			productReference = F20000000000000000000002 /* BoosteroidAppTopShelf.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
 		6CD0DB4290DBC590776F76CB /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
+				AA0000000000000000000004 = {
+					CreatedOnToolsVersion = 26.4;
+				};
 				BuildIndependentTargetsInParallel = 1;
-				LastSwiftUpdateCheck = 2640;
-				LastUpgradeCheck = 2640;
+				LastSwiftUpdateCheck = 2660;
+				LastUpgradeCheck = 2660;
 				TargetAttributes = {
 					175E3055760E003498CEDE58 = {
 						CreatedOnToolsVersion = 26.4;
+					};
+					B47085BC302EA28300E71D19 = {
+						CreatedOnToolsVersion = 26.6;
+					};
+					B47085CE302EA46D00E71D19 = {
+						CreatedOnToolsVersion = 26.6;
+					};
+					B47085DF302EA58D00E71D19 = {
+						CreatedOnToolsVersion = 26.6;
+					};
+					E10000000000000000000007 = {
+						CreatedOnToolsVersion = 26.6;
 					};
 				};
 			};
@@ -121,13 +479,61 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
+				F20000000000000000000001 /* BoosteroidAppTopShelf */,
+				E10000000000000000000007 /* Boosteroid */,
 				175E3055760E003498CEDE58 /* BoosteroidATV */,
+				AA0000000000000000000004 /* BoosteroidTopShelf */,
+				B47085BC302EA28300E71D19 /* BoosteroidFavoritesShelf */,
+				B47085CE302EA46D00E71D19 /* BoosteroidNativeTopShelf */,
+				B47085DF302EA58D00E71D19 /* BoosteroidDynamicTopShelf */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		AA000000000000000000000B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B47085BB302EA28300E71D19 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B47085CD302EA46D00E71D19 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B47085DE302EA58D00E71D19 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E10000000000000000000006 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		E1978CA11EBB524CA4609B4E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F20000000000000000000005 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -144,7 +550,63 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AA0000000000000000000009 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA000000000000000000000F /* ContentProvider.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B47085B9302EA28300E71D19 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B47085CB302EA46D00E71D19 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B47085DC302EA58D00E71D19 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E10000000000000000000005 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F20000000000000000000003 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		B47085E9302EA58D00E71D19 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B47085DF302EA58D00E71D19 /* BoosteroidDynamicTopShelf */;
+			targetProxy = B47085E8302EA58D00E71D19 /* PBXContainerItemProxy */;
+		};
+		F2000000000000000000000C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F20000000000000000000001 /* BoosteroidAppTopShelf */;
+			targetProxy = F2000000000000000000000B /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		322ACDC5D422F8B7AF0977E3 /* Debug */ = {
@@ -153,9 +615,10 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
+				CODE_SIGN_ENTITLEMENTS = BoosteroidATV/BoosteroidATV.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 7;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = BoosteroidATV/Info.plist;
@@ -189,9 +652,10 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
+				CODE_SIGN_ENTITLEMENTS = BoosteroidATV/BoosteroidATV.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 7;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = BoosteroidATV/Info.plist;
@@ -276,11 +740,232 @@
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = appletvos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				TVOS_DEPLOYMENT_TARGET = 18.0;
 			};
 			name = Debug;
+		};
+		AA000000000000000000000C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = BoosteroidTopShelf/BoosteroidTopShelf.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 7;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = BoosteroidTopShelf/Info.plist;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.luizhdramos.BoosteroidATV.FavoritesTopShelf;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 18.0;
+			};
+			name = Debug;
+		};
+		AA000000000000000000000D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = BoosteroidTopShelf/BoosteroidTopShelf.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 7;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = BoosteroidTopShelf/Info.plist;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.luizhdramos.BoosteroidATV.FavoritesTopShelf;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = appletvos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 18.0;
+			};
+			name = Release;
+		};
+		B47085C7302EA28300E71D19 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = BoosteroidFavoritesShelf/BoosteroidFavoritesShelf.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 7;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = BoosteroidFavoritesShelf/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = BoosteroidFavoritesShelf;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.luizhdramos.BoosteroidATV.BoosteroidFavoritesShelf;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 26.5;
+			};
+			name = Debug;
+		};
+		B47085C8302EA28300E71D19 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = BoosteroidFavoritesShelf/BoosteroidFavoritesShelf.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 7;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = BoosteroidFavoritesShelf/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = BoosteroidFavoritesShelf;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.luizhdramos.BoosteroidATV.BoosteroidFavoritesShelf;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 26.5;
+			};
+			name = Release;
+		};
+		B47085D9302EA46D00E71D19 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = BoosteroidNativeTopShelf/BoosteroidNativeTopShelf.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = BoosteroidNativeTopShelf/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = BoosteroidNativeTopShelf;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.luizhdramos.BoosteroidATV.BoosteroidNativeTopShelf;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 26.5;
+			};
+			name = Debug;
+		};
+		B47085DA302EA46D00E71D19 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = BoosteroidNativeTopShelf/BoosteroidNativeTopShelf.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = BoosteroidNativeTopShelf/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = BoosteroidNativeTopShelf;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.luizhdramos.BoosteroidATV.BoosteroidNativeTopShelf;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 26.5;
+			};
+			name = Release;
+		};
+		B47085EC302EA58D00E71D19 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = BoosteroidDynamicTopShelf/BoosteroidDynamicTopShelf.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 7;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = BoosteroidDynamicTopShelf/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = BoosteroidDynamicTopShelf;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.luizhdramos.BoosteroidATV.BoosteroidDynamicTopShelf;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 26.5;
+			};
+			name = Debug;
+		};
+		B47085ED302EA58D00E71D19 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = BoosteroidDynamicTopShelf/BoosteroidDynamicTopShelf.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 7;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = BoosteroidDynamicTopShelf/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = BoosteroidDynamicTopShelf;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.luizhdramos.BoosteroidATV.BoosteroidDynamicTopShelf;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 26.5;
+			};
+			name = Release;
 		};
 		BD160B2EAC0F2FAA68770E2E /* Release */ = {
 			isa = XCBuildConfiguration;
@@ -332,9 +1017,146 @@
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				SDKROOT = appletvos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				TVOS_DEPLOYMENT_TARGET = 18.0;
 				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		E10000000000000000000008 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
+				CODE_SIGN_ENTITLEMENTS = BoosteroidATV/BoosteroidATV.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 7;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = BoosteroidConfiguration/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Boosteroid;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Boosteroid uses the microphone for voice chat during cloud gaming sessions.";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Automatic;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.luizhdramos.BoosteroidLowLatency;
+				PRODUCT_NAME = Boosteroid;
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG BOOSTEROID_LOW_LATENCY $(inherited)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "BoosteroidATV/BoosteroidATV-Bridging-Header.h";
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Debug;
+		};
+		E10000000000000000000009 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "App Icon & Top Shelf Image";
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
+				CODE_SIGN_ENTITLEMENTS = BoosteroidATV/BoosteroidATV.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 7;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = BoosteroidConfiguration/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Boosteroid;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Boosteroid uses the microphone for voice chat during cloud gaming sessions.";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Automatic;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.luizhdramos.BoosteroidLowLatency;
+				PRODUCT_NAME = Boosteroid;
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "BOOSTEROID_LOW_LATENCY $(inherited)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "BoosteroidATV/BoosteroidATV-Bridging-Header.h";
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+			};
+			name = Release;
+		};
+		F20000000000000000000009 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = BoosteroidAppTopShelf/BoosteroidAppTopShelf.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 7;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = BoosteroidAppTopShelf/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = BoosteroidAppTopShelf;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.luizhdramos.BoosteroidLowLatency.TopShelf;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 26.5;
+			};
+			name = Debug;
+		};
+		F2000000000000000000000A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = BoosteroidAppTopShelf/BoosteroidAppTopShelf.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 7;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = BoosteroidAppTopShelf/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = BoosteroidAppTopShelf;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.luizhdramos.BoosteroidLowLatency.TopShelf;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 26.5;
 			};
 			name = Release;
 		};
@@ -355,6 +1177,60 @@
 			buildConfigurations = (
 				322ACDC5D422F8B7AF0977E3 /* Debug */,
 				42950EEA0A27E17746A92D78 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AA0000000000000000000008 /* Build configuration list for PBXNativeTarget "BoosteroidTopShelf" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA000000000000000000000C /* Debug */,
+				AA000000000000000000000D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B47085C9302EA28300E71D19 /* Build configuration list for PBXNativeTarget "BoosteroidFavoritesShelf" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B47085C7302EA28300E71D19 /* Debug */,
+				B47085C8302EA28300E71D19 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B47085D8302EA46D00E71D19 /* Build configuration list for PBXNativeTarget "BoosteroidNativeTopShelf" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B47085D9302EA46D00E71D19 /* Debug */,
+				B47085DA302EA46D00E71D19 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B47085EB302EA58D00E71D19 /* Build configuration list for PBXNativeTarget "BoosteroidDynamicTopShelf" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B47085EC302EA58D00E71D19 /* Debug */,
+				B47085ED302EA58D00E71D19 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E1000000000000000000000A /* Build configuration list for PBXNativeTarget "Boosteroid" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E10000000000000000000008 /* Debug */,
+				E10000000000000000000009 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F20000000000000000000008 /* Build configuration list for PBXNativeTarget "BoosteroidAppTopShelf" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F20000000000000000000009 /* Debug */,
+				F2000000000000000000000A /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

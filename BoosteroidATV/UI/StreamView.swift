@@ -24,11 +24,8 @@ private struct StreamControlButtonStyle: ButtonStyle {
 }
 import UIKit
 
-/// Windows Virtual-Key codes — shared by the top-bar overlay (Steam Overlay
-/// hotkey) and VirtualKeyboardView. Keys are sent as Windows VK codes over
-/// the WebRTC data channel regardless of source (hardware keyboard, on-screen
-/// keyboard, or a synthesized combo like Shift+Tab) — see InputSender and
-/// VideoSurfaceView's HID→VK table.
+/// Windows Virtual-Key codes used to translate Apple system-keyboard input
+/// and synthesized shortcuts such as Shift+Tab for the remote session.
 private enum VK {
     static let back: UInt16 = 0x08
     static let tab: UInt16 = 0x09
@@ -47,9 +44,8 @@ private enum VK {
     static let up: UInt16 = 0x26
     static let right: UInt16 = 0x27
     static let down: UInt16 = 0x28
-    // Standard Win32 OEM punctuation VK codes (winuser.h) — unlike letters
-    // and digits, these don't line up with their ASCII/unicode values, so
-    // VirtualKeyboardView can't derive them from the key's own character.
+    // Standard Win32 OEM punctuation VK codes (winuser.h). Unlike letters
+    // and digits, these don't line up with their ASCII/unicode values.
     static let backtick: UInt16 = 0xC0
     static let minus: UInt16 = 0xBD
     static let equals: UInt16 = 0xBB
@@ -85,8 +81,8 @@ struct StreamView: View {
     /// real cursor because pointer mode pins it to (0,0) when switched on.
     @State private var localCursor: CGPoint = .zero
     @State private var showKeyboard = false
-    /// The "Performance Overlay" pill's own Enable/Disable flyout.
-    @State private var showPerformanceFlyout = false
+    @State private var keyboardText = ""
+    @State private var keyboardActivationToken = 0
     /// nil = follow the session's saved Settings value; set once the user
     /// flips it from the in-stream Performance Overlay toggle, for the rest
     /// of this session only (not persisted — Settings remains the default).
@@ -169,13 +165,16 @@ struct StreamView: View {
                     // on-screen keyboard's keys can't be selected.
                     showOverlay: showOverlay || showKeyboard,
                     // Play/Pause (Siri Remote) opens/closes the bar: closes
-                    // the keyboard or Performance Overlay flyout first if
-                    // either is up, otherwise toggles the bar itself both
-                    // ways. On a gamepad the equivalent is Start+Select —
+                    // the keyboard first if it is up, otherwise toggles the
+                    // bar itself both ways. On a gamepad the equivalent is Start+Select —
                     // see the .gamepadPauseComboPressed handler below.
                     onMenu: { togglePauseBar() },
                     pointerMode: pointerMode,
                     onPointerPosition: { localCursor = $0 },
+                    onPointerActivated: {
+                        pointerMode = true
+                        showOverlay = false
+                    },
                     // Pointer coordinates are in the REMOTE desktop's pixels, so
                     // use the live decoded size once it's known and fall back to
                     // the requested resolution before the first frame arrives.
@@ -186,7 +185,7 @@ struct StreamView: View {
                 )
                 .ignoresSafeArea()
                 // Compact performance overlay — only when enabled (Settings'
-                // saved value, unless overridden live from the More Options panel).
+                // saved value, unless overridden by the in-stream toggle).
                 if showStats {
                     statsOverlay
                 }
@@ -198,17 +197,13 @@ struct StreamView: View {
                     pointerCursor
                 }
                 if showKeyboard {
-                    // Bottom-center, not floating mid-screen — matches the
-                    // reference design and keeps it clear of the game's own
-                    // center-screen UI.
-                    VStack {
-                        Spacer()
-                        VirtualKeyboardView(
-                            inputHandler: controller.inputSender,
-                            onClose: { showKeyboard = false }
-                        )
-                        .padding(.bottom, 48)
-                    }
+                    NativeStreamSearchController(
+                        text: $keyboardText,
+                        activationToken: keyboardActivationToken,
+                        inputHandler: controller.inputSender,
+                        onClose: { showKeyboard = false }
+                    )
+                    .ignoresSafeArea()
                 } else if showOverlay {
                     topBarOverlay
                 }
@@ -345,8 +340,6 @@ struct StreamView: View {
     private func togglePauseBar() {
         if showKeyboard {
             showKeyboard = false
-        } else if showPerformanceFlyout {
-            showPerformanceFlyout = false
         } else {
             showOverlay.toggle()
         }
@@ -440,15 +433,17 @@ struct StreamView: View {
             statsItem("FPS", "\(controller.streamFps)")
             statsDivider
             statsItem("Latency", "\(controller.rttMs) ms")
+            statsDivider
+            statsItem("Render", "\(String(format: "%.1f", controller.stats.renderWaitMs)) ms")
             if let connectedServerName {
                 statsDivider
                 statsItem("Server", connectedServerName)
             }
         }
         .padding(.horizontal, 24)
-        .frame(height: 52)
-        .background(.black.opacity(0.82), in: Capsule())
-        .overlay(Capsule().stroke(.white.opacity(0.12)))
+        .frame(height: 54)
+        .background(.black.opacity(0.82), in: RoundedRectangle(cornerRadius: 28))
+        .overlay(RoundedRectangle(cornerRadius: 28).stroke(.white.opacity(0.12)))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .padding(.top, 4)
         .ignoresSafeArea(edges: .top)
@@ -471,7 +466,7 @@ struct StreamView: View {
     //
     // Design: a slim HUD bar pinned to the top of the screen (game still
     // visible underneath), not a full-screen pause modal — Disconnect on the
-    // left, Keyboard / Pointer / Steam Overlay / Performance Overlay on the
+    // left, Keyboard / Steam Overlay / Performance Overlay on the
     // right. Play/Pause opens/closes it (see VideoSurfaceViewRepresentable's
     // onMenu in body). Menu/Back is NOT wired to it and no longer dismisses
     // to Home either (see VideoSurfaceView.pressesBegan's .menu handling and
@@ -520,11 +515,8 @@ struct StreamView: View {
                     topBarPill("Keyboard", systemImage: "keyboard") {
                         showOverlay = false
                         showKeyboard = true
-                    }
-                    topBarPill("Pointer", systemImage: pointerMode ? "cursorarrow.click.2" : "cursorarrow",
-                               active: pointerMode) {
-                        pointerMode.toggle()
-                        showOverlay = false
+                        keyboardText = ""
+                        keyboardActivationToken += 1
                     }
                     // Sends Shift+Tab — the standard Steam in-game-overlay
                     // hotkey — straight to the remote machine, then hands
@@ -536,13 +528,13 @@ struct StreamView: View {
                         showOverlay = false
                     }
                     topBarPill("Performance Overlay", systemImage: "gauge.with.dots.needle.67percent",
-                               active: showPerformanceFlyout) {
-                        showPerformanceFlyout.toggle()
+                               active: showStats) {
+                        statsOverlayOverride = !showStats
                     }
                 }
             }
             .padding(.horizontal, 32)
-            .padding(.top, 24)
+            .padding(.top, 4)
             .padding(.bottom, 16)
             // Without an explicit width, this HStack (and therefore the
             // background below, which follows its host's size) only sized
@@ -563,15 +555,6 @@ struct StreamView: View {
             // via the .padding(.horizontal, 32) above.
             .background(Color.black.opacity(0.85).ignoresSafeArea(edges: [.top, .horizontal]))
 
-            if showPerformanceFlyout {
-                HStack {
-                    Spacer()
-                    performanceOverlayFlyout
-                }
-                .padding(.trailing, 32)
-                .padding(.top, 8)
-            }
-
             Spacer()
         }
     }
@@ -583,43 +566,6 @@ struct StreamView: View {
             Label(title, systemImage: systemImage)
         }
         .buttonStyle(StreamControlButtonStyle(active: active))
-    }
-
-    /// A smaller, fixed font for the flyout rows — the system's default
-    /// tvOS button text is large enough that "Performance Overlay" (with an
-    /// icon) wrapped down to one character per line at this panel's width
-    /// otherwise. Sizing text explicitly keeps these compact HUD rows on
-    /// one line.
-    private static let panelRowFont: Font = .system(size: 24, weight: .medium)
-
-    /// The Performance Overlay pill's own Enable/Disable flyout — dropping
-    /// down from the pill itself now that "More Options" is gone (it was
-    /// the only thing left in that submenu).
-    private var performanceOverlayFlyout: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            performanceFlyoutRow("Enable", selected: showStats) { statsOverlayOverride = true }
-            performanceFlyoutRow("Disable", selected: !showStats) { statsOverlayOverride = false }
-        }
-        .padding(.vertical, 8)
-        .frame(width: 260)
-        .background(.black.opacity(0.92), in: RoundedRectangle(cornerRadius: 16))
-    }
-
-    @ViewBuilder
-    private func performanceFlyoutRow(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack {
-                if selected {
-                    Image(systemName: "checkmark")
-                }
-                Text(title)
-            }
-            .font(Self.panelRowFont)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .buttonStyle(.bordered)
-        .tint(.gray)
-        .padding(.horizontal, 8)
     }
 
     /// Standard Steam in-game-overlay hotkey (Shift+Tab). Uses
@@ -648,30 +594,36 @@ struct StreamView: View {
 
     @ViewBuilder
     private var loadingBackground: some View {
-        if let urlString = game.heroBannerUrl, let url = URL(string: urlString) {
-            AsyncImage(url: url) { phase in
-                switch phase {
-                case .success(let image):
-                    image
-                        .resizable()
-                        .scaledToFill()
-                default:
-                    BoosteroidTheme.background
+        GeometryReader { proxy in
+            if let urlString = game.heroBannerUrl, let url = URL(string: urlString) {
+                AsyncImage(url: url) { phase in
+                    switch phase {
+                    case .success(let image):
+                        image
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: proxy.size.width, height: proxy.size.height)
+                            .clipped()
+                    default:
+                        BoosteroidTheme.background
+                    }
                 }
+            } else {
+                BoosteroidTheme.background
             }
+        }
+        .ignoresSafeArea()
+        .overlay {
+            LinearGradient(
+                stops: [
+                    .init(color: .black.opacity(0.88), location: 0),
+                    .init(color: .black.opacity(0.62), location: 0.48),
+                    .init(color: .black.opacity(0.35), location: 1),
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
             .ignoresSafeArea()
-            .overlay {
-                LinearGradient(
-                    stops: [
-                        .init(color: .black.opacity(0.88), location: 0),
-                        .init(color: .black.opacity(0.62), location: 0.48),
-                        .init(color: .black.opacity(0.35), location: 1),
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
-                .ignoresSafeArea()
-            }
         }
     }
 
@@ -899,113 +851,186 @@ struct StreamView: View {
     }
 }
 
-/// An on-screen keyboard for typing into the streamed game — logging into a
-/// launcher, searching, entering a name — none of which a gamepad can do.
-///
-/// Keys are sent straight through `InputEventHandler.sendKeyEvent` as Windows
-/// Virtual-Key codes, the same encoding the hardware-keyboard path already uses
-/// (see VideoSurfaceView's HID→VK table and BoosteroidControlChannel's
-/// `keyboard/button` note). Each tap sends a down followed by an up, since the
-/// remote gives no press-and-hold semantics here.
-struct VirtualKeyboardView: View {
-    /// Where the key events go. Weakly held by the caller's InputSender.
+/// Presents the standard tvOS search experience. Unlike a hidden text field,
+/// UISearchContainerViewController creates a visible, system-managed text-entry
+/// session like the Search screens in Apple TV apps. This also makes the session
+/// available to the paired-iPhone Apple TV Keyboard service.
+private struct NativeStreamSearchController: UIViewControllerRepresentable {
+    @Binding var text: String
+    let activationToken: Int
     let inputHandler: InputEventHandler?
     let onClose: () -> Void
 
-    @State private var shifted = false
-
-    // Uses the file-scope VK enum (Windows Virtual-Key codes) defined above.
-
-    private let topRow: [String] = ["1","2","3","4","5","6","7","8","9","0"]
-    private let qwertyRow: [String] = ["Q","W","E","R","T","Y","U","I","O","P"]
-    private let homeRow: [String] = ["A","S","D","F","G","H","J","K","L"]
-    private let bottomRow: [String] = ["Z","X","C","V","B","N","M"]
-
-    // Full QWERTY layout (numbers/punctuation included, real key placement)
-    // per the reference design, rather than the old letters-only + a
-    // separate function-key row. Sized down considerably from the first
-    // pass (52pt keys, tighter spacing, explicit small font) — the default
-    // tvOS button size/font made every key noticeably larger than the
-    // reference image.
-    var body: some View {
-        VStack(spacing: 6) {
-            HStack(spacing: 6) {
-                keyButton("`") { send(vk: VK.backtick) }
-                ForEach(topRow, id: \.self) { key in
-                    keyButton(key) { send(vk: UInt16(key.unicodeScalars.first!.value)) }
-                }
-                keyButton("-") { send(vk: VK.minus) }
-                keyButton("=") { send(vk: VK.equals) }
-                keyButton("Backspace", width: 100, tint: .red) { send(vk: VK.back) }
-            }
-            HStack(spacing: 6) {
-                keyButton("Tab", width: 72) { send(vk: VK.tab) }
-                ForEach(qwertyRow, id: \.self) { key in
-                    keyButton(shifted ? key : key.lowercased()) {
-                        send(vk: UInt16(key.unicodeScalars.first!.value))
-                    }
-                }
-                keyButton("[") { send(vk: VK.leftBracket) }
-                keyButton("]") { send(vk: VK.rightBracket) }
-                keyButton("\\") { send(vk: VK.backslash) }
-            }
-            HStack(spacing: 6) {
-                ForEach(homeRow, id: \.self) { key in
-                    keyButton(shifted ? key : key.lowercased()) {
-                        send(vk: UInt16(key.unicodeScalars.first!.value))
-                    }
-                }
-                keyButton(";") { send(vk: VK.semicolon) }
-                keyButton("'") { send(vk: VK.quote) }
-                keyButton("Enter", width: 100) { send(vk: VK.enter) }
-            }
-            HStack(spacing: 6) {
-                keyButton(shifted ? "Shift ON" : "Shift", width: 88) { shifted.toggle() }
-                ForEach(bottomRow, id: \.self) { key in
-                    keyButton(shifted ? key : key.lowercased()) {
-                        send(vk: UInt16(key.unicodeScalars.first!.value))
-                    }
-                }
-                keyButton(",") { send(vk: VK.comma) }
-                keyButton(".") { send(vk: VK.period) }
-                keyButton("/") { send(vk: VK.slash) }
-            }
-            HStack(spacing: 6) {
-                keyButton("Esc") { send(vk: VK.escape) }
-                keyButton("Space", width: 260) { send(vk: VK.space) }
-                keyButton("←") { send(vk: VK.left) }
-                keyButton("↑") { send(vk: VK.up) }
-                keyButton("↓") { send(vk: VK.down) }
-                keyButton("→") { send(vk: VK.right) }
-                keyButton("Close", width: 72, tint: .red) { onClose() }
-            }
-        }
-        .padding(16)
-        // Restored an opaque enclosing panel: each key's own .bordered fill
-        // is translucent by design (so it can invert on focus), which read
-        // as "too transparent" sitting directly over bright game content.
-        // Sitting on a solid dark backdrop instead makes the same keys read
-        // as solid/legible, matching the reference image.
-        .background(.black.opacity(0.92), in: RoundedRectangle(cornerRadius: 20))
+    func makeCoordinator() -> Coordinator {
+        Coordinator(text: $text, inputHandler: inputHandler, onClose: onClose)
     }
 
-    @ViewBuilder
-    private func keyButton(_ label: String, width: CGFloat = 52, tint: Color = .gray,
-                           action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(label)
-                .font(.system(size: 18, weight: .medium))
-        }
-        .buttonStyle(.bordered)
-        .tint(tint)
-        .frame(minWidth: width, minHeight: 40)
+    func makeUIViewController(context: Context) -> StreamSearchContainerViewController {
+        let resultsController = UIViewController()
+        resultsController.view.backgroundColor = .black
+
+        let message = UILabel()
+        message.translatesAutoresizingMaskIntoConstraints = false
+        message.text = "Type to send text to your game"
+        message.font = .preferredFont(forTextStyle: .title2)
+        message.textColor = .secondaryLabel
+        resultsController.view.addSubview(message)
+        NSLayoutConstraint.activate([
+            message.centerXAnchor.constraint(equalTo: resultsController.view.centerXAnchor),
+            message.centerYAnchor.constraint(equalTo: resultsController.view.centerYAnchor),
+        ])
+
+        let searchController = UISearchController(searchResultsController: resultsController)
+        searchController.searchResultsUpdater = context.coordinator
+        searchController.delegate = context.coordinator
+        searchController.searchBar.delegate = context.coordinator
+        searchController.searchBar.placeholder = "Type in Game"
+        context.coordinator.searchController = searchController
+        return StreamSearchContainerViewController(searchController: searchController)
     }
 
-    /// Tap = press and release. `shifted` is reported as the modifier bit the
-    /// hardware-keyboard path uses, so capitals and symbols behave the same way.
-    private func send(vk: UInt16) {
-        let modifiers: UInt16 = shifted ? 0x0001 : 0
-        inputHandler?.sendKeyEvent(down: true, vk: vk, scancode: 0, modifiers: modifiers)
-        inputHandler?.sendKeyEvent(down: false, vk: vk, scancode: 0, modifiers: modifiers)
+    func updateUIViewController(_ container: StreamSearchContainerViewController, context: Context) {
+        context.coordinator.text = $text
+        context.coordinator.inputHandler = inputHandler
+        context.coordinator.onClose = onClose
+        guard context.coordinator.activationToken != activationToken else { return }
+        context.coordinator.activationToken = activationToken
+        context.coordinator.previousText = text
+        let searchController = container.searchController
+        if searchController.searchBar.text != text { searchController.searchBar.text = text }
+        container.scheduleActivation()
+    }
+
+    final class Coordinator: NSObject, UISearchResultsUpdating, UISearchControllerDelegate, UISearchBarDelegate {
+        var text: Binding<String>
+        weak var inputHandler: InputEventHandler?
+        var onClose: () -> Void
+        weak var searchController: UISearchController?
+        var activationToken = 0
+        var previousText = ""
+        private var isClosing = false
+
+        init(text: Binding<String>, inputHandler: InputEventHandler?, onClose: @escaping () -> Void) {
+            self.text = text
+            self.inputHandler = inputHandler
+            self.onClose = onClose
+        }
+
+        func updateSearchResults(for searchController: UISearchController) {
+            let next = searchController.searchBar.text ?? ""
+            let oldCharacters = Array(previousText)
+            let newCharacters = Array(next)
+            var prefix = 0
+            while prefix < oldCharacters.count, prefix < newCharacters.count,
+                  oldCharacters[prefix] == newCharacters[prefix] { prefix += 1 }
+
+            for _ in prefix..<oldCharacters.count { send(vk: VK.back) }
+            for character in newCharacters.dropFirst(prefix) { send(character) }
+            previousText = next
+            text.wrappedValue = next
+        }
+
+        func searchBarSearchButtonClicked(_ searchBar: UISearchBar) {
+            send(vk: VK.enter)
+            searchBar.resignFirstResponder()
+            close()
+        }
+
+        func didDismissSearchController(_ searchController: UISearchController) { close() }
+
+        private func close() {
+            guard !isClosing else { return }
+            isClosing = true
+            onClose()
+        }
+
+        private func send(_ character: Character) {
+            let value = String(character)
+            if let scalar = value.unicodeScalars.first, value.unicodeScalars.count == 1 {
+                let code = scalar.value
+                if code >= 65, code <= 90 { send(vk: UInt16(code), modifiers: 0x0001); return }
+                if code >= 97, code <= 122 { send(vk: UInt16(code - 32)); return }
+                if code >= 48, code <= 57 { send(vk: UInt16(code)); return }
+            }
+            switch character {
+            case " ": send(vk: VK.space)
+            case "\n": send(vk: VK.enter)
+            case ".": send(vk: VK.period)
+            case ",": send(vk: VK.comma)
+            case "-": send(vk: VK.minus)
+            case "=": send(vk: VK.equals)
+            case "/": send(vk: VK.slash)
+            case "\\": send(vk: VK.backslash)
+            case ";": send(vk: VK.semicolon)
+            case "'": send(vk: VK.quote)
+            case "[": send(vk: VK.leftBracket)
+            case "]": send(vk: VK.rightBracket)
+            case "`": send(vk: VK.backtick)
+            case "@": sendShifted(vk: 0x32) // Shift+2
+            case "!": sendShifted(vk: 0x31)
+            case "#": sendShifted(vk: 0x33)
+            case "$": sendShifted(vk: 0x34)
+            case "%": sendShifted(vk: 0x35)
+            case "^": sendShifted(vk: 0x36)
+            case "&": sendShifted(vk: 0x37)
+            case "*": sendShifted(vk: 0x38)
+            case "(": sendShifted(vk: 0x39)
+            case ")": sendShifted(vk: 0x30)
+            case "_": sendShifted(vk: VK.minus)
+            case "+": sendShifted(vk: VK.equals)
+            case ":": sendShifted(vk: VK.semicolon)
+            case "\"": sendShifted(vk: VK.quote)
+            case "{": sendShifted(vk: VK.leftBracket)
+            case "}": sendShifted(vk: VK.rightBracket)
+            case "|": sendShifted(vk: VK.backslash)
+            case "<": sendShifted(vk: VK.comma)
+            case ">": sendShifted(vk: VK.period)
+            case "?": sendShifted(vk: VK.slash)
+            case "~": sendShifted(vk: VK.backtick)
+            default: break
+            }
+        }
+
+        private func sendShifted(vk: UInt16) {
+            inputHandler?.sendKeyCombo([VK.shift, vk])
+        }
+
+        private func send(vk: UInt16, modifiers: UInt16 = 0) {
+            inputHandler?.sendKeyEvent(down: true, vk: vk, scancode: 0, modifiers: modifiers)
+            inputHandler?.sendKeyEvent(down: false, vk: vk, scancode: 0, modifiers: modifiers)
+        }
+    }
+}
+
+/// tvOS only advertises a remote-keyboard session after the input controller is
+/// attached to the active window. Activating from `viewDidAppear` also lets the
+/// focus engine select the real, visible UISearchBar before editing starts.
+private final class StreamSearchContainerViewController: UISearchContainerViewController {
+    private var shouldActivate = false
+
+    override var preferredFocusEnvironments: [UIFocusEnvironment] {
+        [searchController.searchBar]
+    }
+
+    func scheduleActivation() {
+        shouldActivate = true
+        guard viewIfLoaded?.window != nil else { return }
+        activateSearch()
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        activateSearch()
+    }
+
+    private func activateSearch() {
+        guard shouldActivate else { return }
+        shouldActivate = false
+        searchController.isActive = true
+        setNeedsFocusUpdate()
+        updateFocusIfNeeded()
+        DispatchQueue.main.async { [weak self] in
+            self?.searchController.searchBar.becomeFirstResponder()
+        }
     }
 }

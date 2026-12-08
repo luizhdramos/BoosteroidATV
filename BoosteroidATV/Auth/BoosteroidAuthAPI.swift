@@ -112,6 +112,16 @@ actor BoosteroidAuthAPI {
             // shows up next (expired account, wrong region, etc.).
             let bodyText = String(data: data, encoding: .utf8) ?? "<non-UTF8 body, \(data.count) bytes>"
 
+            // A 403 containing Boosteroid's suspicious-activity message is
+            // an account/device/network protection response, not a bad
+            // password. Do not expose the raw response or encourage repeated
+            // attempts: retrying may prolong the server-side restriction.
+            if http.statusCode == 403,
+               bodyText.lowercased().contains("suspicious activity")
+            {
+                throw AuthError.securityBlocked
+            }
+
             // The server answers "credentials not found" for several quite
             // different situations, and on its own that reads as a typo — so
             // people retry the same thing instead of checking the two causes

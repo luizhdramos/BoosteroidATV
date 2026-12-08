@@ -20,10 +20,20 @@ struct SettingsView: View {
         // contrast. No navigation title either — the top bar already says
         // "Settings".
         ScrollView {
-            VStack(alignment: .leading, spacing: 36) {
+            LazyVStack(alignment: .leading, spacing: 28) {
                 section("Stream Quality") {
                     OptionRow(title: "Resolution", options: resolutions,
                               selection: $viewModel.streamSettings.resolution)
+                    // Use the same proven focusable option-row control as
+                    // Resolution/FPS. A standalone Button above Resolution was
+                    // skipped by tvOS's geometric focus engine on real hardware.
+                    // Placing this directly below Resolution gives it a reliable
+                    // Down destination from every resolution option.
+                    OptionRow(
+                        title: "Preset",
+                        options: [("Low Latency", true)],
+                        selection: lowLatencyPresetBinding
+                    )
                     OptionRow(title: "FPS", options: fpsOptions,
                               selection: $viewModel.streamSettings.fps)
                 }
@@ -92,9 +102,35 @@ struct SettingsView: View {
                             .foregroundStyle(.red)
                     }
 
+                    // Keep the latency test before the long location Menu.
+                    // More importantly, this gives tvOS a clear focusable
+                    // target as soon as the Region card scrolls on screen.
                     HStack(spacing: 16) {
-                        Text("Preferred server location")
+                        Button {
+                            Task { await viewModel.testAndSelectBestLocation(authManager: authManager) }
+                        } label: {
+                            Label(
+                                viewModel.isTestingLocations ? "Testing Locations…" : "Test & Select Best Latency",
+                                systemImage: "speedometer"
+                            )
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(viewModel.isTestingLocations || viewModel.playgrounds.isEmpty)
+
+                        if viewModel.isTestingLocations {
+                            ProgressView()
+                        }
+                    }
+
+                    HStack(spacing: 16) {
+                        Text("Current server preference")
                         Spacer()
+                        Text(selectedPlaygroundLabel)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+
+                    HStack(spacing: 16) {
                         // A grid of ~24 buttons (one per playground) was
                         // unreadable — per feedback, a dropdown Menu (like
                         // the real account-settings page's own select)
@@ -126,14 +162,42 @@ struct SettingsView: View {
                                 }
                             }
                         } label: {
-                            Label(selectedPlaygroundLabel, systemImage: "chevron.up.chevron.down")
+                            Label("Choose Server Location", systemImage: "globe.americas")
                         }
                         .buttonStyle(.bordered)
                         .tint(.gray)
+
+                        Text("Manually choose any available region, or return to Boosteroid Automatic.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
                     Text("This setting takes effect the next time a game is started.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+
+                    if let status = viewModel.locationTestStatus {
+                        Text(status)
+                            .font(.caption)
+                            .foregroundStyle(.green)
+                    }
+
+                    if !viewModel.locationTestResults.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("FASTEST LOCATIONS")
+                                .font(.caption.bold())
+                                .foregroundStyle(.secondary)
+                            ForEach(Array(viewModel.locationTestResults.prefix(5).enumerated()), id: \.element.id) { index, result in
+                                HStack {
+                                    Text("\(index + 1). \(result.name)")
+                                    Spacer()
+                                    Text("\(result.latencyMs) ms")
+                                        .monospacedDigit()
+                                }
+                                .font(.caption)
+                            }
+                        }
+                        .padding(.top, 4)
+                    }
                 }
                 section("Account") {
                     Button("Sign Out") { authManager.logout() }
@@ -146,6 +210,7 @@ struct SettingsView: View {
             .padding(.horizontal, 60)
             .padding(.vertical, 24)
         }
+        .scrollIndicators(.visible)
         // Settings controls use Boosteroid's brand color. Interactive focus
         // remains white/black for contrast instead of inheriting the app's
         // green launch accent.
@@ -163,6 +228,27 @@ struct SettingsView: View {
             get: { viewModel.allowDistantRegions },
             set: { newValue in
                 Task { await viewModel.setAllowDistantRegions(newValue, authManager: authManager) }
+            }
+        )
+    }
+
+    /// Activating the one-shot preset writes all latency-oriented settings.
+    /// The getter keeps the option highlighted while those values remain in
+    /// effect; changing any constituent setting clears the highlight.
+    private var lowLatencyPresetBinding: Binding<Bool> {
+        Binding(
+            get: {
+                viewModel.streamSettings.resolution == "1920x1080" &&
+                    viewModel.streamSettings.fps == 60 &&
+                    viewModel.streamSettings.automaticBitrate &&
+                    !viewModel.streamSettings.showStatsOverlay
+            },
+            set: { enabled in
+                guard enabled else { return }
+                viewModel.streamSettings.resolution = "1920x1080"
+                viewModel.streamSettings.fps = 60
+                viewModel.streamSettings.automaticBitrate = true
+                viewModel.streamSettings.showStatsOverlay = false
             }
         )
     }
@@ -193,8 +279,22 @@ struct SettingsView: View {
             }
             .padding(24)
             .frame(maxWidth: .infinity, alignment: .leading)
+            #if BOOSTEROID_LOW_LATENCY
+            // 40pt outer radius - 24pt content inset = 16pt inner radius.
+            .background(BoosteroidTheme.surface, in: RoundedRectangle(cornerRadius: 40))
+            .overlay {
+                RoundedRectangle(cornerRadius: 40)
+                    .strokeBorder(.white.opacity(0.08), lineWidth: 1)
+            }
+            #else
             .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16))
+            #endif
         }
+        // On tvOS, off-screen ScrollView content only follows the remote when
+        // the focus engine can identify a destination in the next group.
+        // Explicit sections prevent focus from stopping at the last visible
+        // control, which previously made Region and Account unreachable.
+        .focusSection()
     }
 }
 

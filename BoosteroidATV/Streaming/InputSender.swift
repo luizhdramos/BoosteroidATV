@@ -18,6 +18,7 @@ extension Notification.Name {
 // keyboard/mouse capture code (HID → VK/scancode mapping) can be reused as-is.
 protocol InputEventHandler: AnyObject {
     func sendKeyEvent(down: Bool, vk: UInt16, scancode: UInt16, modifiers: UInt16)
+    func sendKeyCombo(_ vks: [UInt16])
     func sendMouseMove(dx: Int16, dy: Int16)
     /// Absolute pointer position, in the streamed surface's pixels.
     func sendMouseAbsolute(x: Int, y: Int)
@@ -55,6 +56,10 @@ final class InputSender: InputEventHandler {
     /// masked by it.
     private var surfaceWidth: Int
     private var surfaceHeight: Int
+    /// Match controller sampling to the requested stream cadence. A 120 fps
+    /// stream otherwise still sampled input at 60 Hz, adding up to one extra
+    /// 16.7 ms frame before a changed state could be sent.
+    private let controllerPollIntervalNanoseconds: UInt64
 
     private var controllerPollTask: Task<Void, Never>?
     private var connectObserver: NSObjectProtocol?
@@ -156,10 +161,22 @@ final class InputSender: InputEventHandler {
     private static let axisChangeThreshold = 1200
     private static let maxAxis: Double = 32767
 
-    init(controlChannel: BoosteroidControlChannel, surfaceWidth: Int, surfaceHeight: Int) {
+    init(
+        controlChannel: BoosteroidControlChannel,
+        surfaceWidth: Int,
+        surfaceHeight: Int,
+        controllerPollingHz: Int = 60
+    ) {
         self.controlChannel = controlChannel
         self.surfaceWidth = surfaceWidth
         self.surfaceHeight = surfaceHeight
+        // Sample controller state at tvOS's useful upper bound regardless of
+        // stream cadence. At 60 fps, tying input to video cadence adds up to
+        // 16.7 ms before a press is observed; 120 Hz halves that interval.
+        // Change detection below still prevents duplicate events on the wire.
+        _ = controllerPollingHz
+        let pollingHz = 120
+        self.controllerPollIntervalNanoseconds = UInt64(1_000_000_000 / pollingHz)
     }
 
     /// Called by StreamController's stats loop once the decoded frame size is
@@ -198,6 +215,9 @@ final class InputSender: InputEventHandler {
     func stop() {
         controllerPollTask?.cancel()
         controllerPollTask = nil
+        for controller in GCController.controllers() {
+            controller.extendedGamepad?.valueChangedHandler = nil
+        }
         if let connectObserver { NotificationCenter.default.removeObserver(connectObserver) }
         if let disconnectObserver { NotificationCenter.default.removeObserver(disconnectObserver) }
         connectObserver = nil
@@ -387,7 +407,7 @@ final class InputSender: InputEventHandler {
         // while the poll loop correctly skipped it for actual input (it
         // guards on extendedGamepad) — a phantom controller, exactly as
         // reported. It also shifted the REAL gamepad's index (see below).
-        guard controller.extendedGamepad != nil else { return }
+        guard let extendedGamepad = controller.extendedGamepad else { return }
 
         let key = ObjectIdentifier(controller)
         guard controllerIds[key] == nil, pendingControllerNames[key] == nil else { return }
@@ -416,10 +436,24 @@ final class InputSender: InputEventHandler {
         controllerIds[key] = index
         connectedControllerCount = gamepads.count
 
+        // GameController can notify us at the instant a button or axis moves.
+        // Send that changed state immediately instead of always waiting for
+        // the next 120 Hz sampling tick. The poll loop remains active as a
+        // safety net for controllers/firmware that omit change callbacks.
+        extendedGamepad.valueChangedHandler = { [weak self, weak controller] pad, _ in
+            guard let controller else { return }
+            Task { @MainActor [weak self, weak controller] in
+                guard let self, let controller,
+                      let id = self.controllerIds[ObjectIdentifier(controller)] else { return }
+                self.pollGamepad(controller: controller, id: id, pad: pad)
+            }
+        }
+
         Task { [controlChannel] in await controlChannel.send(type: "controller", action: "connected", fields: ["name": name]) }
     }
 
     private func handleControllerDisconnected(_ controller: GCController) {
+        controller.extendedGamepad?.valueChangedHandler = nil
         let key = ObjectIdentifier(controller)
         if let id = controllerIds[key] {
             Task { [controlChannel] in await controlChannel.send(type: "controller", action: "disconnected", fields: ["id": id]) }
@@ -468,7 +502,7 @@ final class InputSender: InputEventHandler {
                           let id = self.controllerIds[ObjectIdentifier(controller)] else { continue }
                     self.pollGamepad(controller: controller, id: id, pad: pad)
                 }
-                try? await Task.sleep(nanoseconds: 16_000_000) // ~60Hz poll
+                try? await Task.sleep(nanoseconds: self.controllerPollIntervalNanoseconds)
             }
         }
     }

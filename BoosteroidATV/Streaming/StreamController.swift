@@ -19,6 +19,12 @@ struct StreamStats {
     var bitrateKbps: Int = 0
     var resolutionWidth: Int = 0
     var resolutionHeight: Int = 0
+    var route: String = "Discovering…"
+    var remoteEndpoint: String = "-"
+    var jitterMs: Int = 0
+    var packetsLost: Int = 0
+    var renderWaitMs: Double = 0
+    var staleFramesReplaced: Int = 0
 }
 
 // MARK: - StreamController
@@ -105,6 +111,12 @@ final class StreamController: NSObject {
     private var settings = StreamSettings()
 
     private static let factory: LKRTCPeerConnectionFactory = {
+        #if BOOSTEROID_LOW_LATENCY
+        // Mirrors the official Android TV client's `low-latency` /
+        // `vdec-lowlatency` decoder path. WebRTC retains packet-loss recovery,
+        // but does not intentionally hold decoded video for playout smoothing.
+        LKRTCPeerConnectionFactory.configureFieldTrials("WebRTC-ZeroPlayoutDelay/Enabled/")
+        #endif
         LKRTCInitializeSSL()
         let encoderFactory = LKRTCDefaultVideoEncoderFactory()
         let decoderFactory = LKRTCDefaultVideoDecoderFactory()
@@ -158,7 +170,12 @@ final class StreamController: NSObject {
         // 1. Open the control WebSocket FIRST — this claims the session for
         //    this device and is what the server gates media on.
         let (width, height) = Self.parseResolution(settings.resolution)
-        let sender = InputSender(controlChannel: controlChannel, surfaceWidth: width, surfaceHeight: height)
+        let sender = InputSender(
+            controlChannel: controlChannel,
+            surfaceWidth: width,
+            surfaceHeight: height,
+            controllerPollingHz: settings.fps
+        )
         // BUG FIX (found while writing the open-source README, 2026-08-02):
         // StreamSettings.controllerDeadzone has had a Settings UI slider
         // since the app's early days, but nothing ever actually forwarded it
@@ -402,6 +419,17 @@ final class StreamController: NSObject {
             LKRTCIceServer(urlStrings: $0.urls, username: $0.username, credential: $0.credential)
         }
         config.sdpSemantics = .unifiedPlan
+        config.bundlePolicy = .maxBundle
+        config.rtcpMuxPolicy = .require
+        // Audio has its own WebRTC jitter buffer. Keep it bounded for cloud
+        // gaming and let it catch up quickly after a transient stall instead
+        // of remaining audibly behind the newest video frame.
+        #if BOOSTEROID_LOW_LATENCY
+        config.audioJitterBufferMaxPackets = 20
+        #else
+        config.audioJitterBufferMaxPackets = 50
+        #endif
+        config.audioJitterBufferFastAccelerate = true
 
         let constraints = LKRTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil)
         guard let pc = Self.factory.peerConnection(with: config, constraints: constraints, delegate: self) else {
@@ -487,13 +515,56 @@ final class StreamController: NSObject {
                 var bytes = 0, w = 0, h = 0
                 var framesRx = 0
                 var rttSeconds: Double = -1
+                var selectedPairScore = -1
+                var selectedPairBytes: Int64 = -1
+                var localCandidateId: String?
+                var remoteCandidateId: String?
+                var selectedProtocol = "?"
+                var localCandidateType = "?"
+                var remoteCandidateType = "?"
+                var remoteAddress = "-"
+                var remotePort: Int?
+                var jitterSeconds: Double = 0
+                var packetsLost = 0
+
+                // Select the genuinely active pair. The old `nominated OR
+                // succeeded` test could let any merely-succeeded backup pair
+                // overwrite RTT, which made the overlay potentially report a
+                // route the stream was not actually using.
+                for (_, stat) in report.statistics where stat.type == "candidate-pair" {
+                    let v = stat.values
+                    let succeeded = (v["state"] as? String) == "succeeded"
+                    let nominated = (v["nominated"] as? NSNumber)?.boolValue == true
+                    let selected = (v["selected"] as? NSNumber)?.boolValue == true
+                    let score = selected ? 3 : (nominated && succeeded ? 2 : (succeeded ? 1 : 0))
+                    let pairBytes = (v["bytesReceived"] as? NSNumber)?.int64Value ?? 0
+                    guard score > selectedPairScore ||
+                            (score == selectedPairScore && pairBytes > selectedPairBytes) else { continue }
+                    selectedPairScore = score
+                    selectedPairBytes = pairBytes
+                    localCandidateId = Self.statsString(v["localCandidateId"])
+                    remoteCandidateId = Self.statsString(v["remoteCandidateId"])
+                    if let rtt = (v["currentRoundTripTime"] as? NSNumber)?.doubleValue {
+                        rttSeconds = rtt
+                    }
+                }
+
                 for (_, stat) in report.statistics {
                     let v = stat.values
-                    // Network RTT from the active ICE candidate pair.
-                    if stat.type == "candidate-pair",
-                       (v["nominated"] as? NSNumber)?.boolValue == true || (v["state"] as? String) == "succeeded",
-                       let rtt = (v["currentRoundTripTime"] as? NSNumber)?.doubleValue {
-                        rttSeconds = rtt
+                    if stat.id == localCandidateId, stat.type == "local-candidate" {
+                        localCandidateType = Self.statsString(v["candidateType"]) ?? "?"
+                        selectedProtocol = (Self.statsString(v["protocol"]) ?? "?").uppercased()
+                        if let relayProtocol = Self.statsString(v["relayProtocol"]), localCandidateType == "relay" {
+                            selectedProtocol += "/\(relayProtocol.uppercased())"
+                        }
+                    }
+                    if stat.id == remoteCandidateId, stat.type == "remote-candidate" {
+                        remoteCandidateType = Self.statsString(v["candidateType"]) ?? "?"
+                        remoteAddress = Self.statsString(v["address"]) ?? Self.statsString(v["ip"]) ?? "-"
+                        remotePort = (v["port"] as? NSNumber)?.intValue
+                        if selectedProtocol == "?" {
+                            selectedProtocol = (Self.statsString(v["protocol"]) ?? "?").uppercased()
+                        }
                     }
                     guard stat.type == "inbound-rtp" else { continue }
                     let kind = (v["kind"] as? String) ?? (v["mediaType"] as? String) ?? ""
@@ -502,12 +573,25 @@ final class StreamController: NSObject {
                     w = (v["frameWidth"] as? NSNumber)?.intValue ?? w
                     h = (v["frameHeight"] as? NSNumber)?.intValue ?? h
                     bytes = (v["bytesReceived"] as? NSNumber)?.intValue ?? bytes
+                    jitterSeconds = (v["jitter"] as? NSNumber)?.doubleValue ?? jitterSeconds
+                    packetsLost = (v["packetsLost"] as? NSNumber)?.intValue ?? packetsLost
                 }
                 let delta = max(0, bytes - self.lastBytesReceived)
                 self.lastBytesReceived = bytes
                 self.stats.bitrateKbps = delta * 8 / 1000
                 self.stats.resolutionWidth = w
                 self.stats.resolutionHeight = h
+                let relayed = localCandidateType == "relay" || remoteCandidateType == "relay"
+                let routeKind = localCandidateType == "?" && remoteCandidateType == "?"
+                    ? "Unknown" : (relayed ? "TURN relay" : "Direct")
+                self.stats.route = "\(routeKind) · \(selectedProtocol) · \(localCandidateType)/\(remoteCandidateType)"
+                self.stats.remoteEndpoint = remotePort.map { "\(remoteAddress):\($0)" } ?? remoteAddress
+                self.stats.jitterMs = Int((jitterSeconds * 1000).rounded())
+                self.stats.packetsLost = packetsLost
+                if let renderMetrics = self.videoView?.renderMetrics {
+                    self.stats.renderWaitMs = renderMetrics.frameWaitMs
+                    self.stats.staleFramesReplaced = renderMetrics.replacedFrames
+                }
                 // Keep the absolute-pointer math in step with the ACTUAL
                 // decoded resolution — it can differ from what was merely
                 // requested in Settings, and InputSender was otherwise frozen
@@ -525,6 +609,33 @@ final class StreamController: NSObject {
         }
     }
 
+    nonisolated private static func statsString(_ value: NSObject?) -> String? {
+        if let value = value as? NSString { return value as String }
+        return value.map { String(describing: $0) }
+    }
+
+    nonisolated private static func peerStateLabel(_ s: LKRTCPeerConnectionState) -> String {
+        switch s {
+        case .new: return "new"
+        case .connecting: return "connecting"
+        case .connected: return "connected"
+        case .disconnected: return "disconnected"
+        case .failed: return "failed"
+        case .closed: return "closed"
+        @unknown default: return "unknown"
+        }
+    }
+
+    nonisolated private static func dcStateLabel(_ s: LKRTCDataChannelState?) -> String {
+        switch s {
+        case .connecting: return "connecting"
+        case .open: return "open"
+        case .closing: return "closing"
+        case .closed: return "closed"
+        case nil: return "-"
+        @unknown default: return "?"
+        }
+    }
 }
 
 // MARK: - Errors
